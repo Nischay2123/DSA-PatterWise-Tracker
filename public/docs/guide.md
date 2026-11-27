@@ -76,7 +76,7 @@ Problems are grouped by **topic** (Arrays, Graphs…) and, inside each topic, by
 - **Notes**: six short fields (approach, key insight, common mistake, complexity, edge cases, reminder);
 - **Mistakes**: your own list of things you got wrong, to read before re-solving. Each has *what went wrong* and *what to remember*. Both are multi-line boxes that grow as you type (Ctrl/⌘ + Enter saves), and saved mistakes can be edited (✎) or deleted.
 
-Each **pattern** also has a **Fundamentals** button that lists the core ideas of that pattern, and a 📖 icon that opens its notes.
+Each **pattern** also has a **Pattern card** button: how to spot the pattern, the idea, the tricky part, a worked example and a Java template, then its core concepts, each with a concrete example. The same card opens before that pattern's flashcards in the weekly sweep. A 📖 icon opens the pattern's notes.
 
 ## Filters
 
@@ -218,7 +218,7 @@ It's read-only and separate from Topic revision: nothing here is graded or sched
 
 For each pattern with something due:
 
-1. **Pattern card** — read once: the core ideas on when and why the pattern works, and every trap you've written down for its problems, each once.
+1. **Pattern card**: read once. How to spot the pattern, the idea, the tricky part, a worked example and the template, then its key concepts with examples, and every trap you've written down for its problems, each once.
 2. **Flashcards** — one per solved problem. The front is just the title: say the trick to yourself first, then **Reveal** (Space) to see your key insight and reminder. **More** (M) adds the compact card; **Full notes** (F) shows everything.
 3. **Rate it** — **Blank** (1), **Fuzzy** (2) or **Knew it** (3).
 

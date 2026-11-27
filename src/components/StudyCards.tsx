@@ -2,7 +2,9 @@ import { cx } from "../cx";
 import type { NotebookEntry } from "../notebook";
 import { cheatRowOf, compactOf, patternConcepts, patternTraps, trickOf } from "../sweepDeck";
 import type { Problem, QuestionProgressV2 } from "../types";
+import { getPatternCard } from "../revision/session";
 import { Icon } from "./Icon";
+import { ConceptView, PatternCardView } from "./PatternCardView";
 import { DIFFICULTY_PILL } from "./QuestionRow";
 
 // The short views of what you wrote, shared by the weekly sweep and the
@@ -129,29 +131,25 @@ export function CheatSheet({ entries }: { entries: NotebookEntry[] }) {
   );
 }
 
-// Read once before a pattern's flashcards: when it applies, and the traps you
-// have already fallen into.
+// Read once before a pattern's flashcards: how to spot it, why it works, the
+// tricky part, a worked run and the template; then its key concepts with
+// examples, and the traps you have already fallen into.
 export function PatternCard({ patternId, entries }: { patternId: string; entries: NotebookEntry[] }) {
+  const card = getPatternCard(patternId);
   const concepts = patternConcepts(patternId);
   const traps = patternTraps(entries);
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
+      {card && <PatternCardView card={card} />}
       {concepts.length > 0 && (
         <section>
-          <h3 className="flex items-center gap-1.5 text-ui font-bold m-0 mb-2">
+          <h3 className="flex items-center gap-1.5 text-ui font-bold m-0 mb-2.5">
             <Icon name="brain" className="size-3.5 text-faint" />
-            When and why it works
+            Key concepts
           </h3>
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             {concepts.map((c) => (
-              <div key={c.id}>
-                <div className="text-caption font-semibold text-muted mb-1">{c.prompt}</div>
-                <ul className="m-0 pl-4 flex flex-col gap-0.5 text-body leading-relaxed">
-                  {c.expectedConcepts.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-              </div>
+              <ConceptView key={c.id} concept={c} />
             ))}
           </div>
         </section>

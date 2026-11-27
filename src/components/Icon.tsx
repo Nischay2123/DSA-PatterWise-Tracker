@@ -161,6 +161,7 @@ const PATHS = {
     </>
   ),
   play: <path d="M8 5.5v13l10.5-6.5z" />,
+  code: <path d="M9 7l-5 5 5 5M15 7l5 5-5 5" />,
   pencil: (
     <>
       <path d="M15.5 5.5l3 3L8 19H5v-3z" />

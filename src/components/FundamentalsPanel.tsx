@@ -1,5 +1,6 @@
-import { getFundamentalsForPattern } from "../revision/session";
+import { getFundamentalsForPattern, getPatternCard } from "../revision/session";
 import { Icon } from "./Icon";
+import { ConceptView, PatternCardView } from "./PatternCardView";
 
 // Makes data/fundamentals.json readable while simply browsing the tracker.
 // Until this existed, the 550 authored concepts were only reachable from
@@ -13,7 +14,8 @@ import { Icon } from "./Icon";
 // nor something a search should fling open, so it stays outside that system.
 export function FundamentalsPanel({ patternId }: { patternId: string }) {
   const concepts = getFundamentalsForPattern(patternId);
-  if (concepts.length === 0) return null;
+  const card = getPatternCard(patternId);
+  if (concepts.length === 0 && !card) return null;
 
   return (
     <details className="group/fundamentals mb-2">
@@ -22,32 +24,25 @@ export function FundamentalsPanel({ patternId }: { patternId: string }) {
           py-1 px-2.5 text-micro font-semibold text-muted hover:text-accent hover:border-accent-line"
       >
         <Icon name="brain" className="size-3.5" />
-        Fundamentals
+        {card ? "Pattern card" : "Fundamentals"}
         <span className="tabular-nums text-faint">{concepts.length}</span>
         <Icon
           name="chevronDown"
           className="size-3 transition-transform group-open/fundamentals:rotate-180"
         />
       </summary>
-      <div className="mt-2 mb-3 rounded-lg border border-border bg-sunken p-3">
-        {concepts.map((concept) => (
-          <div key={concept.id} className="mb-3 last:mb-0">
-            <div className="text-ui font-semibold flex items-start gap-2">
-              <span className="min-w-0">{concept.prompt}</span>
-              {concept.criticality === "core" && (
-                <span className="pill bg-accent-soft text-accent shrink-0 uppercase tracking-wider">core</span>
-              )}
-            </div>
-            <ul className="list-none p-0 mt-1.5 mb-0 flex flex-col gap-1">
-              {concept.expectedConcepts.map((point) => (
-                <li key={point} className="flex items-start gap-1.5 text-caption text-muted">
-                  <span className="mt-1.5 size-1 shrink-0 rounded-full bg-accent/50" aria-hidden="true" />
-                  {point}
-                </li>
+      <div className="mt-2 mb-3 rounded-lg border border-border bg-surface p-3 md:p-4 flex flex-col gap-5">
+        {card && <PatternCardView card={card} />}
+        {concepts.length > 0 && (
+          <section>
+            <div className="text-micro font-bold uppercase tracking-wider text-faint mb-2.5">Concepts</div>
+            <div className="flex flex-col gap-4">
+              {concepts.map((concept) => (
+                <ConceptView key={concept.id} concept={concept} />
               ))}
-            </ul>
-          </div>
-        ))}
+            </div>
+          </section>
+        )}
       </div>
     </details>
   );

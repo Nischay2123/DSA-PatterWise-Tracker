@@ -7,6 +7,7 @@ import { getConceptById } from "../../revision/session";
 import { getTopicRevision, getV2Progress } from "../../store";
 import { cx } from "../../cx";
 import { Icon } from "../Icon";
+import { JavaSnippet } from "../PatternCardView";
 import { Ring } from "../Ring";
 import { SessionHeader } from "./SessionShell";
 import type { RevisionAttempt, Topic } from "../../types";
@@ -277,6 +278,13 @@ export function ResultsStep({
               <div>
                 <div className="field-label">Should cover</div>
                 <div className="text-caption text-muted">{concept.expectedConcepts.join("; ")}</div>
+                {(concept.example || concept.code) && (
+                  <div className="mt-2 rounded-md border-l-2 border-accent bg-accent-soft/60 px-2.5 py-1.5">
+                    <div className="text-micro font-bold uppercase tracking-wider text-accent mb-0.5">Example</div>
+                    {concept.example && <p className="m-0 font-mono text-caption leading-relaxed whitespace-pre-wrap">{concept.example}</p>}
+                    {concept.code && <JavaSnippet code={concept.code} className="mt-1.5" />}
+                  </div>
+                )}
               </div>
             )}
           </div>

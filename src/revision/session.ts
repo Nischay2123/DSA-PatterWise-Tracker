@@ -16,11 +16,26 @@ export interface FundamentalConcept {
   expectedConcepts: string[];
   criticality: "core" | "supporting";
   tags: string[];
+  /** A concrete instance of the concept: real numbers, a tiny run. */
+  example?: string;
+  /** Optional short Java snippet, when code says it better than words. */
+  code?: string;
+}
+
+/** The pattern's revision card: how to spot it, why it works, the trap, a worked run, the template. */
+export interface PatternCardData {
+  spot: string[];
+  idea: string;
+  trick: string;
+  trace: { problem: string; steps: string[]; result: string };
+  template: string;
+  cost: string;
 }
 
 interface FundamentalsPattern {
   patternName: string;
   topicId: string;
+  card?: PatternCardData;
   concepts: FundamentalConcept[];
 }
 
@@ -86,6 +101,10 @@ for (const pattern of Object.values(FUNDAMENTALS.patterns)) {
 // A RevisionAttempt only stores conceptId + the user's answer (plan §11) --
 // this is the read side, for rendering the prompt/expectedConcepts back
 // during the session and in results.
+export function getPatternCard(patternId: string): PatternCardData | null {
+  return FUNDAMENTALS.patterns[patternId]?.card ?? null;
+}
+
 export function getConceptById(conceptId: string): FundamentalConcept | null {
   return CONCEPT_BY_ID[conceptId] ?? null;
 }
