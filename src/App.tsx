@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import questionsData from "../data/questions.json";
 import { Dashboard } from "./components/Dashboard";
 import { Drawer } from "./components/Drawer";
@@ -14,7 +14,6 @@ import { NotesPanel } from "./components/NotesPanel";
 import { NotebookPage } from "./components/NotebookPage";
 import { SweepPage, sweepDeckFor } from "./components/SweepPage";
 import { GuidePage } from "./components/GuidePage";
-import { OOPJavaPage } from "./components/OOPJavaPage";
 import { FiltersContext, StoreContext, useProgressStore } from "./context";
 import { downloadBackupFile } from "./persistence/backup";
 import { goalScoped, isFullGoal, resolveGoal } from "./revision/goal";
@@ -24,7 +23,11 @@ import { SyncContext, useGistSync } from "./sync/useGistSync";
 import { useFilterAccordions } from "./useFilterAccordions";
 import { useTheme } from "./useTheme";
 import { useHash } from "./useHash";
+import { usePersistentFlag } from "./usePersistentFlag";
 import type { FilterState, QuestionData } from "./types";
+
+// The course ships its own lessons + highlighter: only load it when opened.
+const OOPJavaPage = lazy(() => import("./components/OOPJavaPage"));
 
 const DATA = questionsData as QuestionData;
 const ALL_PROBLEMS = DATA.topics.flatMap((t) => t.patterns.flatMap((p) => p.problems));
@@ -109,6 +112,7 @@ export function App() {
   const [hash, navigate] = useHash();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [railOpen, setRail] = usePersistentFlag("rail_open", true);
   // Same two steps as a merge import: the merged store replaces both the v2
   // store and the v1 view the list reads from.
   const sync = useGistSync({
@@ -187,7 +191,7 @@ export function App() {
   const guide = /^#\/guide\/?$/.test(hash);
   const notebookMatch = /^#\/notebook(?:\/(.+))?$/.exec(hash);
   const sweepMatch = /^#\/sweep(?:\/(.+))?$/.exec(hash);
-  const oopJavaMatch = /^#\/oop-java\/?$/.test(hash);
+  const oopJavaMatch = /^#\/oop-java(?:\/([\w-]+))?\/?$/.exec(hash);
 
   const goto = (h: string) => {
     setNavOpen(false);
@@ -202,6 +206,7 @@ export function App() {
 
   const sidebar = (showBrand: boolean) => (
     <SidebarContent
+      onCollapse={showBrand ? () => setRail(false) : undefined}
       route={guide ? "guide" : oopJavaMatch ? "oop-java" : notesMatch ? "notes" : notebookMatch ? "notebook" : sweepMatch ? "sweep" : "tracker"}
       sweepDue={sweepDue}
       dueCount={due.size}
@@ -227,12 +232,24 @@ export function App() {
             persistent left rail. On a phone the rail becomes a drawer and
             only a slim app bar remains, which is a whole row of vertical
             space back on the smallest screen. */}
-        <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-          <aside className="hidden lg:block sticky top-0 h-screen border-r border-border bg-surface/70 backdrop-blur-xl">
-            {sidebar(true)}
-          </aside>
+        <div className={railOpen ? "lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]" : undefined}>
+          {railOpen ? (
+            <aside className="hidden lg:block sticky top-0 h-screen border-r border-border bg-surface/70 backdrop-blur-xl">
+              {sidebar(true)}
+            </aside>
+          ) : (
+            <button
+              type="button"
+              className="hidden lg:grid fixed top-3 left-3 z-40 icon-btn bg-surface border border-border shadow-panel"
+              aria-label="Open sidebar"
+              title="Open sidebar"
+              onClick={() => setRail(true)}
+            >
+              <Icon name="menu" className="size-5" />
+            </button>
+          )}
 
-          <div className="min-w-0">
+          <div className={railOpen ? "min-w-0" : "min-w-0 lg:pl-12"}>
             {/* Mobile app bar. Desktop gets no top chrome at all — the rail
                 already carries identity, progress and every action. */}
             <div className="lg:hidden sticky top-0 z-30 flex items-center gap-2 h-13 px-3 border-b border-border bg-bg/85 backdrop-blur-xl">
@@ -258,7 +275,9 @@ export function App() {
               </main>
             ) : oopJavaMatch ? (
               <main className="mx-auto w-full max-w-shell px-3 md:px-6 pt-5 pb-20">
-                <OOPJavaPage />
+                <Suspense fallback={<p className="text-caption text-muted">Loading the course…</p>}>
+                  <OOPJavaPage lessonId={oopJavaMatch[1]} onNavigate={goto} />
+                </Suspense>
               </main>
             ) : sweepMatch ? (
               <main className="mx-auto w-full max-w-shell px-3 md:px-6 pt-5 pb-20">

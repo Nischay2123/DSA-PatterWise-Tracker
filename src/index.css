@@ -114,6 +114,11 @@
 }
 
 @layer base {
+  /* "<=" must read as two characters when learning from code, not one glyph. */
+  pre,
+  code {
+    font-variant-ligatures: none;
+  }
   /* Three lines, and no JS owns a colour value. `system` is :root's default
      and follows the OS live for free — that is what `light dark` means. */
   :root {

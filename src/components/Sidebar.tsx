@@ -74,6 +74,7 @@ export function SidebarContent({
   sweepDue = 0,
   onShowDue,
   showBrand = true,
+  onCollapse,
 }: {
   route: "tracker" | "revision" | "notes" | "notebook" | "sweep" | "guide" | "oop-java";
   /** Weekly-sweep cards due. */
@@ -89,6 +90,8 @@ export function SidebarContent({
   onOpenSettings: () => void;
   /** The drawer draws its own titled header, so it opts out of this one. */
   showBrand?: boolean;
+  /** Desktop only: hides the rail. */
+  onCollapse?: () => void;
 }) {
   const { v2Store } = useStore();
   const pct = total ? done / total : 0;
@@ -105,6 +108,11 @@ export function SidebarContent({
             <div className="font-display text-head font-bold tracking-tight leading-tight">DSA Tracker</div>
             <div className="text-micro text-faint leading-tight">Practice &amp; spaced revision</div>
           </div>
+          {onCollapse && (
+            <button type="button" className="icon-btn ml-auto" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={onCollapse}>
+              <Icon name="chevronLeft" className="size-4" />
+            </button>
+          )}
         </div>
       )}
 
