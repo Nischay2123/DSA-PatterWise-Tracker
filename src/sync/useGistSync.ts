@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { AppStoreV2 } from "../types";
+import { COURSE_EVENT, readCourses, writeCourses } from "./courses";
 import { createSyncGist, findSyncGist, readSyncGist, SyncError, writeSyncGist, type SyncErrorCode } from "./gist";
 import { planSync } from "./plan";
 
 // Keeps this device and the sync gist in step: on open, a few seconds after a
-// change, when the tab comes back into view and when the network returns.
+// change (a solve or a course tick), when the tab comes back into view and
+// when the network returns.
 //
 // The token lives only in this browser's localStorage, never in the progress
 // store, so it can't end up in an export or in the gist itself.
@@ -107,12 +109,15 @@ export function useGistSync({
       }
       // Planned after the network wait, against the store as it is now, so a
       // change made mid-sync is merged rather than overwritten.
-      const plan = planSync(latest.current, remoteText);
+      const plan = planSync(latest.current, remoteText, readCourses());
       // Applied before the upload's network wait: applying afterwards would
       // overwrite anything changed during that wait with this older merge.
       if (plan.applyLocal) {
-        if (!typing()) applyRef.current(plan.merged);
-        else {
+        if (!typing()) {
+          // Courses first: applying remounts the course pages, which re-read them.
+          writeCourses(plan.courses);
+          applyRef.current(plan.merged);
+        } else {
           // Retried, re-merged against the store as it is then, once the text
           // box is left -- on focusout, and every few seconds in case that
           // event never comes.
@@ -162,22 +167,26 @@ export function useGistSync({
   // A few seconds after any change. The first run is the boot load itself.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const booted = useRef(false);
+  const later = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      void sync();
+    }, DEBOUNCE_MS);
+  };
   useEffect(() => {
     if (!ready || !configured) return;
     if (!booted.current) {
       booted.current = true;
       return;
     }
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      void sync();
-    }, DEBOUNCE_MS);
+    later();
   }, [v2Store, ready, configured]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Back in view (the phone reopening the tab), leaving the tab (push what's
-  // pending now, before the browser freezes it), the network returning, and
-  // leaving a text box while a merge waited for it.
+  // A course tick (course progress isn't in v2Store), back in view (the phone
+  // reopening the tab), leaving the tab (push what's pending now, before the
+  // browser freezes it), the network returning, and leaving a text box while
+  // a merge waited for it.
   useEffect(() => {
     if (!ready || !configured) return;
     const onVisibility = () => {
@@ -192,10 +201,12 @@ export function useGistSync({
     const onFocusOut = () => {
       if (again.current && !inFlight.current) setTimeout(() => !typing() && again.current && sync(), 0);
     };
+    window.addEventListener(COURSE_EVENT, later);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
     document.addEventListener("focusout", onFocusOut);
     return () => {
+      window.removeEventListener(COURSE_EVENT, later);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
       document.removeEventListener("focusout", onFocusOut);

@@ -6,12 +6,15 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
+  useSyncExternalStore,
   type ComponentType,
   type ReactNode,
 } from "react";
 import { cx } from "../cx";
-import { highlightLines, parseLines } from "./highlight";
+import { isDarkNow } from "../useTheme";
+import { highlightLines, parseLines, type Lang } from "./highlight";
 
 // Building blocks for the OOP course. A lesson is plain JSX made of these.
 // The one idea that ties them together: every diagram box, step and prose
@@ -104,9 +107,20 @@ export function CodeScope({ id, children }: { id: string; children: ReactNode })
 export type OutKind = "ok" | "compile" | "runtime";
 const OUT_LABEL: Record<OutKind, string> = { ok: "Output", compile: "Compiler error", runtime: "Runtime exception" };
 
+// Language from the file name; anything unrecognised stays Java (the OOP default).
+function langOf(file: string): Lang {
+  // \b, not $: names like "epoll_echo.c (Linux)" still count as C.
+  if (/\.sql\b|^psql\b/i.test(file)) return "sql";
+  if (/\.[ch]\b/.test(file)) return "c";
+  if (/\.sh\b|^terminal\b|^shell\b/i.test(file)) return "bash";
+  if (/\.(txt|log)\b/.test(file)) return "text";
+  return "java";
+}
+
 export function Code({
   id = "main",
   file = "Main.java",
+  lang,
   code,
   hl,
   output,
@@ -115,6 +129,7 @@ export function Code({
 }: {
   id?: string;
   file?: string;
+  lang?: Lang; // defaults from the file name
   code: string;
   hl?: string; // lines always marked (amber): the point of the snippet
   output?: string;
@@ -124,7 +139,8 @@ export function Code({
   const scope = useContext(ScopeIdCtx);
   const { hot, flash } = useContext(LinkCtx);
   const stepHot = useContext(StepCtx);
-  const lines = useMemo(() => highlightLines(code), [code]);
+  const language = lang ?? langOf(file);
+  const lines = useMemo(() => highlightLines(code, language), [code, language]);
   const marked = useMemo(() => parseLines(hl), [hl]);
   const live = hot?.code === id ? hot.lines : stepHot?.code === id ? stepHot.lines : null;
   const [copied, setCopied] = useState(false);
@@ -156,13 +172,140 @@ export function Code({
           </div>
         ))}
       </pre>
-      {output !== undefined && (
-        <div className="out-panel">
-          <span className={cx("answer-kind", `kind-${outputKind}`)}>{OUT_LABEL[outputKind]}</span>
-          <pre className="out">{output}</pre>
-          {note && <div className="out-note">{note}</div>}
-        </div>
+      {output !== undefined && <Output kind={outputKind} output={output} note={note} />}
+    </div>
+  );
+}
+
+/* ---------- predict first: outputs stay hidden until you guess ---------- */
+
+const PREDICT_KEY = "predict_first";
+const predictListeners = new Set<() => void>();
+function readPredict(): boolean {
+  try {
+    return localStorage.getItem(PREDICT_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+export function setPredictFirst(on: boolean) {
+  try {
+    localStorage.setItem(PREDICT_KEY, on ? "1" : "0");
+  } catch {
+    /* not remembered */
+  }
+  predictListeners.forEach((f) => f());
+}
+/** On by default: every code output is folded behind "Show output" so you predict it first. */
+export function usePredictFirst(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      predictListeners.add(cb);
+      return () => predictListeners.delete(cb);
+    },
+    readPredict,
+    () => true
+  );
+}
+
+function Output({ kind, output, note }: { kind: OutKind; output: string; note?: ReactNode }) {
+  const predict = usePredictFirst();
+  const body = (
+    <>
+      <span className={cx("answer-kind", `kind-${kind}`)}>{OUT_LABEL[kind]}</span>
+      <pre className="out">{output}</pre>
+      {note && <div className="out-note">{note}</div>}
+    </>
+  );
+  if (!predict) return <div className="out-panel">{body}</div>;
+  return (
+    <details className="out-panel out-predict">
+      <summary>Predict the output, then show it</summary>
+      {body}
+    </details>
+  );
+}
+
+/* ---------- practice and reading aids ---------- */
+
+/** A task to do yourself, with the solution hidden until you've tried. */
+export function Exercise({ title = "Write it", children, hint, solution }: { title?: ReactNode; children: ReactNode; hint?: ReactNode; solution: ReactNode }) {
+  return (
+    <div className="exercise">
+      <b className="blk-label">{title}</b>
+      <div className="ex-task">{children}</div>
+      {hint && (
+        <details className="ex-hint">
+          <summary>Hint</summary>
+          {hint}
+        </details>
       )}
+      <details className="ex-solution">
+        <summary>Show solution</summary>
+        {solution}
+      </details>
+    </div>
+  );
+}
+
+/** Optional depth, folded by default so the main path stays short. */
+export function Deep({ title = "Go deeper (optional)", children }: { title?: ReactNode; children: ReactNode }) {
+  return (
+    <details className="deep">
+      <summary>{title}</summary>
+      <div className="deep-body">{children}</div>
+    </details>
+  );
+}
+
+/** A term used before its own lesson: shows where it's taught and how to read it for now. */
+export function Later({ href, lesson, children }: { href: string; lesson: string; children: ReactNode }) {
+  return (
+    <span className="later">
+      {children}
+      <a className="later-chip" href={href} title={`Taught properly in "${lesson}". For now, read it as described here.`}>
+        later: {lesson}
+      </a>
+    </span>
+  );
+}
+
+export type OSName = "mac" | "windows" | "linux";
+const OS_KEY = "os_tab";
+const OS_LABEL: Record<OSName, string> = { mac: "macOS", windows: "Windows", linux: "Linux" };
+function guessOS(): OSName {
+  try {
+    const saved = localStorage.getItem(OS_KEY);
+    if (saved === "mac" || saved === "windows" || saved === "linux") return saved;
+  } catch {
+    /* fall through */
+  }
+  const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  return /Windows/i.test(ua) ? "windows" : /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? "linux" : "mac";
+}
+/** Setup steps per operating system. Remembers your choice across lessons. */
+export function OSTabs({ title, mac, windows, linux }: { title?: ReactNode; mac: ReactNode; windows: ReactNode; linux: ReactNode }) {
+  const [os, setOs] = useState<OSName>(guessOS);
+  const pick = (o: OSName) => {
+    setOs(o);
+    try {
+      localStorage.setItem(OS_KEY, o);
+    } catch {
+      /* not remembered */
+    }
+  };
+  const body = { mac, windows, linux }[os];
+  return (
+    <div className="os-tabs">
+      {title && <b className="blk-label">{title}</b>}
+      <div className="os-tab-row" role="group" aria-label="Your operating system">
+        {(["mac", "windows", "linux"] as OSName[]).map((o) => (
+          <button key={o} type="button" aria-pressed={os === o} className={cx("os-tab", os === o && "is-on")} onClick={() => pick(o)}>
+            {OS_LABEL[o]}
+          </button>
+        ))}
+      </div>
+      <div className="os-tab-body">{body}</div>
     </div>
   );
 }
@@ -447,7 +590,7 @@ export function Recap({ items }: { items: ReactNode[] }) {
   );
 }
 
-export type CalloutKind = "analogy" | "tip" | "warn" | "trap" | "modern" | "rule";
+export type CalloutKind = "analogy" | "tip" | "warn" | "trap" | "modern" | "rule" | "fast" | "do";
 export function Callout({ kind, title, children }: { kind: CalloutKind; title: ReactNode; children: ReactNode }) {
   return (
     <div className={cx("callout", `c-${kind}`)}>
@@ -551,5 +694,151 @@ export function QA({ level, q, children }: { level: "basic" | "mid" | "adv"; q: 
       </summary>
       <div className="qa-body">{children}</div>
     </details>
+  );
+}
+
+/* ---------- flow diagrams (mermaid) ---------- */
+
+/**
+ * A mermaid diagram (flowchart, sequence, state...). Mermaid is a big chunk, so
+ * it loads on first use. Quote labels that hold punctuation: A["WHERE salary > 0"].
+ * A chart that fails to parse shows its error and source instead of vanishing.
+ */
+// Mermaid can't render two charts at once safely, so renders queue up, each
+// with its own id.
+let mermaidQueue: Promise<unknown> = Promise.resolve();
+let mermaidSeq = 0;
+function renderMermaid(chart: string): Promise<string> {
+  const id = `flow-${++mermaidSeq}`;
+  const job = mermaidQueue.then(async () => {
+    const { default: mermaid } = await import("mermaid");
+    mermaid.initialize({ startOnLoad: false, theme: isDarkNow() ? "dark" : "default", securityLevel: "strict", fontFamily: "inherit" });
+    try {
+      return (await mermaid.render(id, chart)).svg;
+    } catch (e) {
+      document.getElementById(`d${id}`)?.remove(); // mermaid leaves its error graphic in <body>
+      throw e;
+    }
+  });
+  mermaidQueue = job.catch(() => {});
+  return job;
+}
+
+export function Flow({ chart, caption }: { chart: string; caption?: ReactNode }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setErr(null);
+    renderMermaid(chart.trim())
+      .then((svg) => {
+        if (!cancelled && host.current) host.current.innerHTML = svg;
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(e instanceof Error ? e.message : String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chart]);
+  return (
+    <figure className="figure">
+      {err ? (
+        <pre className="flow-error">
+          {"Diagram failed to render: " + err + "\n\n" + chart.trim()}
+        </pre>
+      ) : (
+        <div ref={host} className="flow-canvas" />
+      )}
+      {caption && <figcaption className="figcap">{caption}</figcaption>}
+    </figure>
+  );
+}
+
+/* ---------- data tables (query input / output) ---------- */
+
+/**
+ * A compact table of rows, for showing a table's data or a query's result.
+ * `null` cells render as NULL. `hl` rows (1-based) are highlighted, `dim` rows
+ * are struck through (filtered out), `title` sits above (e.g. "employees").
+ */
+export function Rows({
+  title,
+  head,
+  rows,
+  hl = [],
+  dim = [],
+  note,
+}: {
+  title?: ReactNode;
+  head: ReactNode[];
+  rows: (ReactNode | null)[][];
+  hl?: number[];
+  dim?: number[];
+  note?: ReactNode;
+}) {
+  return (
+    <div className="rows">
+      {title && <div className="rows-title">{title}</div>}
+      <div className="rows-scroll">
+        <table>
+          <thead>
+            <tr>
+              {head.map((h, i) => (
+                <th key={i}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className={cx(hl.includes(i + 1) && "is-hl", dim.includes(i + 1) && "is-dim")}>
+                {r.map((c, j) => (
+                  <td key={j}>{c === null ? <i className="null">NULL</i> : c}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {note && <div className="rows-note">{note}</div>}
+    </div>
+  );
+}
+
+/* ---------- Gantt chart (CPU scheduling, timelines) ---------- */
+
+const GANTT_TONES: Tone[] = ["accent", "blue", "green", "amber", "red"];
+
+/** One bar per slot, width proportional to its length, time ticks under the joins. Same label = same colour. */
+export function Gantt({ slots, title, note }: { slots: { label: string; from: number; to: number }[]; title?: ReactNode; note?: ReactNode }) {
+  const start = slots[0]?.from ?? 0;
+  const total = (slots[slots.length - 1]?.to ?? 0) - start || 1;
+  // Sorted, so P1 keeps its colour across every chart of the same job set.
+  const labels = [...new Set(slots.map((s) => s.label).filter((l) => l !== "idle"))].sort();
+  return (
+    <div className="gantt">
+      {title && <div className="rows-title">{title}</div>}
+      <div className="gantt-bar">
+        {slots.map((s, i) => (
+          <div
+            key={i}
+            className={cx("gantt-slot", `sv-${s.label === "idle" ? "plain" : GANTT_TONES[labels.indexOf(s.label) % GANTT_TONES.length]}`)}
+            style={{ flexGrow: s.to - s.from }}
+            title={`${s.label}: ${s.from}–${s.to}`}
+          >
+            {s.label}
+          </div>
+        ))}
+      </div>
+      <div className="gantt-ticks">
+        {slots.map((s, i) => (
+          <span key={i} style={{ left: `${((s.from - start) / total) * 100}%` }}>
+            {s.from}
+          </span>
+        ))}
+        <span style={{ left: "100%" }}>{slots[slots.length - 1]?.to}</span>
+      </div>
+      {note && <div className="rows-note">{note}</div>}
+    </div>
   );
 }

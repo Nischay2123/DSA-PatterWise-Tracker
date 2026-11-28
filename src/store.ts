@@ -8,6 +8,7 @@ import type { Goal } from "./revision/goal";
 import { recordAttemptOutcome, scheduleInitial } from "./revision/scheduler";
 import { applyReview, isCleanSolveOnly, mergeReview, scheduleSolve } from "./revision/questionReview";
 import { mergeSweep, rateSweep } from "./revision/sweepSchedule";
+import type { Courses } from "./sync/courses";
 import type {
   AppSettings,
   AppStoreV2,
@@ -146,12 +147,13 @@ export function loadStore(): ProgressStore {
 
 // One-shot undo-before-import/merge snapshot. Stores the *complete* v2 store
 // (Phase 3 remediation) so Undo restores pseudocode/code/notes/mistakes too,
-// not just the five v1 fields.
-export function saveBackupV2(v2: AppStoreV2): void {
-  localStorage.setItem(V2_BACKUP_KEY, JSON.stringify(v2));
+// not just the five v1 fields -- and course progress beside it, so Undo puts
+// back both kinds. A snapshot from before that has no `courses`.
+export function saveBackupV2(v2: AppStoreV2, courses?: Courses): void {
+  localStorage.setItem(V2_BACKUP_KEY, JSON.stringify({ ...v2, courses }));
 }
 
-export function loadBackupV2(): AppStoreV2 | null {
+export function loadBackupV2(): (AppStoreV2 & { courses?: unknown }) | null {
   const raw = localStorage.getItem(V2_BACKUP_KEY);
   if (!raw) return null;
   try {

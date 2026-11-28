@@ -1,6 +1,6 @@
 # How to use DSA Tracker
 
-DSA Tracker is a checklist for interview DSA practice that also makes you revise what you've solved, so it sticks. It holds 649 problems from six well-known lists, grouped by topic and pattern. This page explains every feature: what it means, how it works and how to use it.
+DSA Tracker is a checklist for interview DSA practice that also makes you revise what you've solved, so it sticks. It holds 649 problems from six well-known lists, grouped by topic and pattern. Next to the tracker it carries four courses for the rest of the interview ([OOP in Java](#oop-in-java), [SQL, DBMS and Operating Systems](#sql-dbms-and-operating-systems)) and a [Study plan](#study-plan) that says what to study and what to skip in all five skills for the time you have. This page explains every feature: what it means, how it works and how to use it.
 
 Your progress is saved **in this browser**. To use it on your phone too, turn on [sync](#sync-across-devices); either way, export a backup now and then (see [Your data](#your-data)).
 
@@ -11,6 +11,27 @@ Your progress is saved **in this browser**. To use it on your phone too, turn on
 3. **Solve it** on LeetCode, GeeksforGeeks or TakeUForward (the links are on the row), then **tick the checkbox** and say how it went: clean, took a hint, or saw the solution.
 4. **Come back when reviews are due.** Questions you needed help with come back for review; a 🔔 banner tells you which to re-solve today.
 5. **Revise topics.** Once you've done 75% of a topic, the **Revision** page schedules a short quiz on it.
+
+## Finding your way
+
+Everything is one click away in the left sidebar. On a phone, tap ☰ at the top left to open it.
+
+| Sidebar item | What it's for |
+|---|---|
+| **Tracker** | The dashboard and the problem list: pick, solve and tick problems. |
+| **Revision** | Graded topic quizzes, unlocked once you've solved 75% of a topic (see [Topic revision](#topic-revision)). |
+| **Reviews due** | Shown only when some of your questions are due; jumps to them (see [Per-question reviews](#per-question-reviews)). |
+| **Weekly sweep** | A fast weekly flashcard pass over everything you've solved (see [Weekly sweep](#weekly-sweep)). |
+| **Study plan** | Pick a timeline (1, 3, 6 or 12 months) and see what to study and skip in DSA, OOP, SQL, DBMS and OS, week by week (see [Study plan](#study-plan)). |
+| **OOP in Java** | A 30-lesson course, from your first class to interview traps (see [OOP in Java](#oop-in-java)). |
+| **SQL**, **DBMS**, **Operating Systems** | One course each, zero to interview-ready (see [SQL, DBMS and Operating Systems](#sql-dbms-and-operating-systems)). |
+| **My notebook** | Read back everything you wrote on your solved problems (see [My notebook](#my-notebook)). |
+| **Notes** | Reference notes on DSA patterns and Java; opens in a new tab from the tracker (see [Notes](#notes)). |
+| **How to use** | This page. |
+| **Your data** | Export, import and sync (see [Your data](#your-data) and [Sync across devices](#sync-across-devices)). |
+| **Settings** and the theme switch | Sheet, AI grading and completion rules (see [Settings](#settings)); light, dark or system theme. |
+
+The progress ring at the top of the sidebar counts problems solved in your chosen sheet. On a desktop the **‹** button next to the app name collapses the sidebar to give the page more room, and **☰** brings it back; the choice is remembered. Each course has its own lesson list on the left that collapses the same way.
 
 ## Sheets
 
@@ -226,6 +247,87 @@ Cards you know drop out: *Knew it* twice in a row moves a card to every 14 days,
 
 A solved problem needs a key insight, reminder or approach written to become a card; the start page says how many don't have one. Like the notebook, the sweep is separate from Topic revision: nothing is graded, and it never blocks anything. Ratings are included in exports and merges.
 
+## Study plan
+
+**Study plan** in the sidebar turns the five skills (DSA, OOP, SQL, DBMS and OS) into one plan sized to the time you have.
+
+**1. Pick a timeline.**
+
+| Plan | For you if | DSA list it names |
+|---|---|---|
+| **1 month · Crash revision** | Your interview is within 5 weeks, and you've studied these once before | Blind 75 (or LeetCode 75) |
+| **3 months · Interview soon** | Your interview is 2–4 months away | NeetCode 150 |
+| **6 months · Strong foundation** | Placements are about 6 months away, or you're switching jobs | NeetCode 250 (or Striver A2Z) |
+| **12 months · Deep engineer** | No deadline; you want to know what runs under your code | Striver A2Z |
+
+Don't want a plan? Pick **No plan**: the courses lose their labels and you study in any order.
+
+**2. Pick your skills.** Untick the skills your interviews don't test. The hours per week and per day recalculate, and weeks with nothing for your skills disappear. Above 35 hours a week the page warns you.
+
+Hours show as a range wherever DSA is involved, for example "about 20–24 hours a week". The lower figure is the plan's estimate. The higher one is for solving the DSA problems for the first time, which takes about 1.6 times as long.
+
+**Pick your DSA list.** The 1-month and 6-month plans offer two lists (for example NeetCode 250 or Striver A2Z); pick one under **DSA list**. If your Tracker follows a different list, a **Make the Tracker follow …** button (with the list's name) appears.
+
+**3. Follow it.** Your plan starts the week you pick it. If it has no start date yet, press **Start week 1 today**. The page then says which week you are in, and marks that block **You are here**.
+
+- **Next up** shows the first unfinished lesson in each skill and, for DSA, the next unsolved problem in the plan's list. Not in the mood for one? Press **Not now** to set it aside until you close the browser; **Bring back** shows it again.
+- **Week by week** splits the plan into blocks of weeks. Each block lists its lessons and DSA topics with your progress, and ends with **By the end you can**: short timed self-tests you tick when you pass them. Blocks longer than 6 weeks also have a **Halfway** self-test. Fell behind or ahead? Press **Start again from this week** on any block to make it your current week.
+- **Every topic** lists every lesson in every skill, including the ones your plan skips, with its label, hours and note.
+- **Final revision** is the revision kit for the last days before an interview (about two weeks; in the 1-month plan, halve each row to fit week 4): DSA mocks, the three revision lessons, OOP and Computer Networks.
+- **How to study** has the rules, the one-time setup and what these courses don't cover.
+
+**The three labels.**
+
+- *Do fully*: the whole lesson, labs and practice included.
+- *Essentials only*: a box at the top of the lesson says exactly what to do, for example "rounds 1–2 only" or "the concepts and numericals; skip the C labs". Tick **I've done the essentials** in that box and the lesson counts as done for your plan. If you later switch to a plan that asks for the whole lesson, it shows as "essentials done, finish the rest" until its whole *Done when* list is ticked.
+- *Skip for now*: faded in the lesson list, and **Previous / Next** jump over it. Ticks you add anyway still count, shown as "+N extra".
+
+**The DSA sheet stays as it is.** The plan only names a list. The Tracker keeps following its own list until you press **Make the Tracker follow …** (or pick the list in **Settings → Sheet**). The plan's DSA numbers count the problems you've solved in its list either way.
+
+**Progress comes from the courses.** SQL, DBMS and OS lessons are done when their *Done when* list is ticked. An OOP lesson is done when its items from the Mastery checklist are ticked. DSA counts problems solved on the Tracker. Switching plans never loses ticks.
+
+## OOP in Java
+
+**OOP in Java** in the sidebar is a full course: 31 lessons in nine modules, from classes, objects, memory and Strings through static, the four pillars, access control, abstract classes and interfaces, generics, lambdas and exceptions, collections and enums, to modern Java (records, sealed classes) and an interview module.
+
+- **One lesson at a time.** The lesson list on the left groups lessons by module; on a phone it's a dropdown at the top. **Previous / Next** at the bottom walk the course in order.
+- **Every lesson follows one story.** A scenario introduces the classes and their roles, and the same names appear in the story, the diagrams and the code.
+- **Diagrams are linked to code.** Hover or tap a highlighted box, or a line chip such as *line 7* in the text, and the matching code lines light up. Clicking a chip scrolls to the code.
+- **Steppers** walk processes that happen over time (what `new` does, constructor order, dispatch, a HashSet lookup, exceptions). Use **Next / Back** or the arrow keys.
+- **Every output is real.** Each snippet was compiled and run; outputs and compiler errors are shown exactly as Java printed them. Guess before you look.
+- **Interview module:** 42 predict-the-output traps, 30 questions with model answers, and a 38-item **Mastery checklist**.
+- **Done when.** Each lesson ends with its items from the Mastery checklist. Ticking an item in the lesson or on the Mastery checklist page is the same tick. A lesson's dot turns **green when all its items are ticked**; an outlined dot means you've opened it. The counter at the top of the list shows how many lessons are done.
+- **Your plan.** With a [study plan](#study-plan) picked, the lesson list tags lessons your plan skips, and **Previous / Next** jump over them.
+
+## SQL, DBMS and Operating Systems
+
+**SQL**, **DBMS** and **Operating Systems** each have their own page in the sidebar. Together they take you from zero to interview-ready and make you a stronger backend engineer:
+
+| Course | What's inside |
+|---|---|
+| **SQL** | From your first `SELECT` to joins, grouping, subqueries, window functions and CTEs, the **15 SQL interview patterns** (each with a pattern card and a worked example), a LeetCode SQL 50 plan, theory and MySQL differences, then hard problems and antipatterns. |
+| **DBMS** | ER modeling and normalization, B+ tree indexes and reading `EXPLAIN`, transactions, isolation levels, locking (optimistic vs pessimistic) and how ACID is implemented, a seat-booking project, schema-design drills, Postgres in production; then storage, the query optimizer, recovery, replication, sharding, CAP, caching and two capstone projects. |
+| **Operating Systems** | What an OS does, C for Java developers, processes and `fork`, CPU scheduling with Gantt charts, memory and virtual memory, threads, locks, semaphores and deadlock, Java concurrency, files and I/O; then Linux for backend engineers and a capstone. |
+
+**How each course is laid out.** Every course has an **Overview** with a roadmap of its modules and a table of all lessons (step, tier, hours and your plan's label), then the lessons in order:
+
+- **Tier 1**: the foundation, and everything the interviews ask.
+- **Revision**: one lesson per course with every must-answer interview question and a model answer, for the week before an interview.
+- **Tier 2**: the deep-engineer lessons (internals, distributed data, Linux, capstones). Do these after Tier 1.
+
+**How every lesson works.** The same layout as OOP in Java, plus a few extras:
+
+- **One running example per lesson**, introduced in a scenario: for SQL, a 7-person company you load into PostgreSQL once and reuse in every lesson. The diagrams use that same example.
+- **Flow diagrams and steppers.** Diagrams walk the scenario's actual rows, processes or pages. In SQL, a stepper shows the rows after each clause runs, with filtered rows struck out. Steppers move with **Next / Back** or the arrow keys.
+- **Real outputs.** SQL ran on PostgreSQL 18, C and Java programs were compiled and run. Output that needs Linux, and couldn't be run on a Mac, is labelled as a sample.
+- **Traps and interview questions.** Red cards hide the answer to a predict-the-output question. Interview answers are written in four layers: definition, mechanism, trade-off and a real-system example.
+- **Practice.** A blue *Practice* box names the exact exercises to do next (SQLBolt lessons, pgexercises sections, LeetCode numbers, OSTEP chapters and simulator commands).
+- **Done when.** Each lesson ends with a checklist of concrete tests. Tick them as you pass them. A lesson's dot turns **green only when every item is ticked**; an outlined dot means you've opened it. When your plan says *Essentials only*, ticking **I've done the essentials** turns it green too. The counter at the top of the lesson list shows how many lessons are complete.
+
+**Your plan on every page.** With a [study plan](#study-plan) picked, each lesson's header says what your plan asks (*Do fully*, *Essentials only* or *Skip for now*), the lesson list tags *Essentials* and *Skip* lessons, and **Previous / Next** jump over skipped ones. Without a plan you see every lesson as it is. Whatever the plan, do the **revision kit** in your plan's final revision block (the Interview-ready checkpoint in the 12-month plan).
+
+**Setting up.** The SQL and DBMS lessons run on PostgreSQL on your own computer; the first SQL lesson sets it up in five minutes. The OS labs run in an Ubuntu virtual machine; the OS *Set up your Linux lab* lesson shows how. The Study plan's *How to study* view lists every tool. Give each course its own database schema so their tables never clash.
+
 ## Your data
 
 Everything is stored in this browser's local database. Clearing site data or switching browsers or devices loses it, unless you have a backup.
@@ -233,6 +335,7 @@ Everything is stored in this browser's local database. Clearing site data or swi
 - **Export backup** (sidebar): downloads everything as a JSON file, including progress, solutions, notes, mistakes, review schedules, revision history and settings. Your API key is never included.
 - **Import backup**: replaces your current data with a backup file. **Undo import** restores what you had just before.
 - **Advanced — merge a backup** (bottom of the tracker page): combines a backup from another device with this one instead of replacing it. A problem solved in either copy stays solved, differing notes are kept side by side, and review schedules and revision history are combined.
+- **Course progress follows the same rules.** The lessons you've opened, your *Done when* ticks, the OOP Mastery checklist, your chosen study plan and its self-test ticks are in every backup and in sync. **Import backup** replaces them, **Undo import** puts them back, and merging keeps ticks from both copies. When both copies have a study plan, the one picked most recently wins. A backup made before course progress was included has none, so importing it leaves yours as it is.
 
 ## Sync across devices
 
@@ -248,7 +351,7 @@ Keeps your laptop and phone in step through one file in a **secret gist on your 
 
 Good to know:
 
-- **It only ever adds**, using the same merge as *merge a backup*: a problem solved on either device stays solved, notes are combined, ratings and reviews keep the latest. So **un-doing** doesn't carry over: un-ticking a problem or deleting a mistake on one device comes back from the other.
+- **It only ever adds**, using the same merge as *merge a backup*: a problem solved or a course item ticked on either device stays that way, notes are combined, ratings and reviews keep the latest, and the most recently picked study plan wins. So **un-doing** doesn't carry over: un-ticking a problem or a course item, or deleting a mistake, comes back on the next sync, even with one device. **Import backup** and **Undo import** can't remove what the gist already has either; their confirm says so while sync is on.
 - **Settings stay per device**: theme, sheet, AI provider and key.
 - **Your typing is safe**: if changes arrive while you're typing in a box, they wait until you leave it.
 - **Privacy**: the token is saved only in that browser, never in exports or the gist. Your AI key is never uploaded. A secret gist is unlisted — readable only by someone with its exact link — so don't share that link.
@@ -275,5 +378,13 @@ Open **Settings** from the sidebar.
 **A topic says "after Arrays". Can I still do it?** Yes. Locks are suggestions only.
 
 **What's the difference between a review and a revision?** A *review* is re-solving one question you needed help with, on a 1-to-60-day schedule. A *revision* is a graded quiz on a whole topic once you've done 75% of it.
+
+**Is there an order for SQL, DBMS and OS?** Yes. Pick a plan on the **Study plan** page and open **Week by week**. It puts OS concurrency before database transactions, so you learn locks once, and ends with a revision block (in the 12-month plan, the Interview-ready checkpoint).
+
+**My interview is in 6 weeks. What do I skip?** Pick the **1 month** or **3 months** plan on the **Study plan** page and untick the skills your interviews don't test. **Every topic** shows what to do fully, what to do only the essentials of, and what to skip.
+
+**Does picking a plan change my Tracker?** No. The plan only names a DSA list. The Tracker keeps following the sheet you chose in **Settings → Sheet** until you change it there.
+
+**Do my course ticks sync to my phone?** Yes, once [sync](#sync-across-devices) is on. Opened lessons, *Done when* ticks, the OOP Mastery checklist, your study plan and its self-test ticks sync with your problem progress. Like problems, a tick on either device stays ticked, so an un-tick comes back on the next sync. Without sync, export a backup and import it on the other device.
 
 **Do I need an API key?** No. Without one, everything works except AI grading: the completion gate only checks that you wrote something, and you mark revisions as done yourself.

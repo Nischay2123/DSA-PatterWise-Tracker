@@ -1,4 +1,4 @@
-import { Arrow, Box, Callout, Code, Compare, Figure, L, Points, Recap, Scenario, Side, Step, Stepper, Svg, T, Table, type Lesson } from "../kit";
+import { Arrow, Box, Callout, Code, Compare, Deep, Exercise, Figure, L, Later, Points, QA, Recap, Scenario, Side, Step, Stepper, Svg, T, Table, type Lesson } from "../kit";
 
 /* ------------------------------------------------------------------ */
 /* Packages & imports                                                 */
@@ -198,7 +198,7 @@ message();`} />
           [<code>java.io</code>, "Streams, readers, files", <>Active (also <code>java.nio</code>)</>],
           [<code>java.net</code>, "Networking, URLs, sockets", <>Active (plus <code>java.net.http</code>)</>],
           [<code>java.awt</code>, "Old GUI toolkit", "Legacy; Swing/JavaFX replaced it"],
-          [<code>java.applet</code>, "Browser applets", "Deprecated in Java 9; don't learn it"],
+          [<code>java.applet</code>, "Browser applets", "Deprecated in Java 9, removed in JDK 26; don't learn it"],
         ]}
       />
       <Callout kind="tip" title="Interview tip">
@@ -207,6 +207,81 @@ message();`} />
           <code>-cp</code>. The full name's dots map to folders under it.
         </p>
       </Callout>
+
+      <h2>Practice</h2>
+      <Exercise
+        hint={<>Folder path = package name. Compile both files into <code>out</code>, then run the full name of the class with <code>main</code>.</>}
+        solution={
+          <>
+            <Code
+              id="ex-inv"
+              file="shop/billing/Invoice.java"
+              code={`package shop.billing;
+
+public class Invoice {
+    public static double withGst(double amount) {
+        return amount * 1.18;
+    }
+}`}
+            />
+            <Code
+              id="ex-app"
+              file="shop/app/Main.java"
+              code={`package shop.app;
+
+import shop.billing.Invoice;
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(Invoice.withGst(100));
+    }
+}`}
+            />
+            <Code
+              id="ex-run"
+              file="Terminal"
+              code={`javac -d out shop/billing/Invoice.java shop/app/Main.java
+java -cp out shop.app.Main`}
+              output="118.0"
+            />
+            <p>
+              The same two commands work in the macOS/Linux terminal and in Windows PowerShell. <code>Invoice</code> and{" "}
+              <code>withGst</code> must be <code>public</code>, or <code>shop.app</code> can't see them.
+            </p>
+          </>
+        }
+      >
+        <p>
+          Make two packages for a small shop: <code>shop.billing</code> with a class <code>Invoice</code> whose static{" "}
+          <code>withGst(double)</code> adds 18%, and <code>shop.app</code> with a <code>Main</code> that imports it and prints{" "}
+          <code>withGst(100)</code>. Compile and run from the folder that contains <code>shop/</code>.
+        </p>
+      </Exercise>
+      <Exercise
+        hint="Import one of them. Write the other's full name every time you use it."
+        solution={
+          <Code
+            id="ex-date"
+            code={`import java.util.Date;
+
+public class Main {
+    public static void main(String[] args) {
+        Date today = new Date();                       // java.util.Date, via the import
+        java.sql.Date sqlDay = new java.sql.Date(0);   // same short name: full name
+        System.out.println(today.getClass().getName());
+        System.out.println(sqlDay.getClass().getName());
+    }
+}`}
+            output={`java.util.Date
+java.sql.Date`}
+          />
+        }
+      >
+        <p>
+          The JDK has two classes called <code>Date</code>: <code>java.util.Date</code> and <code>java.sql.Date</code>. Use both in
+          one program and print each object's full class name with <code>getClass().getName()</code>.
+        </p>
+      </Exercise>
 
       <Recap
         items={[
@@ -426,6 +501,22 @@ function StaticBody() {
           class itself.
         </p>
       </Callout>
+      <Callout kind="modern" title="Modern Java">
+        <p>
+          That is the classic rule, and still what interviews expect. Since Java 25 (JEP 512) a plain instance method{" "}
+          <code>void main()</code>, with no <code>static</code>, no <code>public</code> and no <code>String[] args</code>, also
+          runs: the JVM first creates an object of your class with its no-arg constructor, then calls <code>main</code> on it.
+        </p>
+        <Code
+          id="inst-main"
+          code={`class Main {
+    void main() {
+        System.out.println("instance main runs");
+    }
+}`}
+          output="instance main runs"
+        />
+      </Callout>
 
       <h2>Static blocks and loading order</h2>
       <p>
@@ -469,18 +560,129 @@ constructor runs
 
       <Callout kind="trap" title="Trap · static methods can't be overridden">
         <p>
-          Static methods are <em>inherited</em> but can't be <em>overridden</em>. Redeclaring one in a child is called{" "}
+          Static methods are <em>inherited</em> but can't be{" "}
+          <Later href="#/oop-java/polymorphism" lesson="Polymorphism">
+            <em>overridden</em> (overriding: a child gives its own version of a parent's method)
+          </Later>
+          . Redeclaring one in a child is called{" "}
           <strong>method hiding</strong>, and the call is chosen by the reference type, not the object. Calling a static method
           through a <code>null</code> reference doesn't even throw, because no object is needed. Both come back in{" "}
           <a href="#/oop-java/polymorphism">Polymorphism</a> and the <a href="#/oop-java/traps">Interview traps</a>.
         </p>
       </Callout>
 
+      <h2>
+        Interview questions about <code>main</code>
+      </h2>
+      <QA level="basic" q={<>Why is <code>main</code> <code>public</code>?</>}>
+        <p>
+          The JVM calls it from outside your class and your package, so classically it has to be visible to everyone. Since
+          Java 25 a <code>main</code> without <code>public</code> also starts, but a <code>private</code> one never does:{" "}
+          <code>Error: Main method not found in class Main</code>.
+        </p>
+      </QA>
+      <QA level="basic" q={<>What is <code>String[] args</code>?</>}>
+        <p>
+          The words typed after the class name on the command line. <code>java Main Kunal 15</code> gives{" "}
+          <code>args[0] = "Kunal"</code> and <code>args[1] = "15"</code>, always as Strings. With nothing typed,{" "}
+          <code>args</code> is an empty array, never <code>null</code>.
+        </p>
+      </QA>
+      <QA level="mid" q={<>Can you overload <code>main</code>?</>}>
+        <p>
+          Yes, it's an ordinary method. But the JVM only starts the program from <code>main(String[] args)</code>; any other{" "}
+          <code>main</code> runs only if you call it yourself.
+        </p>
+        <Code
+          id="main-ov"
+          code={`public class Main {
+    public static void main(String[] args) {
+        System.out.println("JVM called main(String[]) with " + args.length + " args");
+        main(5);
+    }
+    static void main(int n) {
+        System.out.println("overload main(int) called with " + n);
+    }
+}`}
+          output={`JVM called main(String[]) with 0 args
+overload main(int) called with 5`}
+        />
+      </QA>
+
+      <h2>Practice</h2>
+      <Exercise
+        hint={<>One <code>static</code> counter for the class, one ordinary field for each ticket's own id. Bump the counter in the constructor.</>}
+        solution={
+          <Code
+            id="ex-ticket"
+            code={`class Ticket {
+    static int issued;          // shared by all tickets
+    final int id;               // each ticket's own number
+
+    Ticket() {
+        issued++;
+        id = issued;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Ticket a = new Ticket();
+        Ticket b = new Ticket();
+        Ticket c = new Ticket();
+        System.out.println(a.id + " " + b.id + " " + c.id);
+        System.out.println("issued: " + Ticket.issued);
+    }
+}`}
+            output={`1 2 3
+issued: 3`}
+          />
+        }
+      >
+        <p>
+          A census desk hands out numbered tickets. Write a <code>Ticket</code> class where every new ticket gets the next id
+          (1, 2, 3…) and the class remembers how many were issued in total.
+        </p>
+      </Exercise>
+      <Exercise
+        hint="Fill the array inside a static block. Print something in the block to see how often it runs."
+        solution={
+          <Code
+            id="ex-squares"
+            code={`class Squares {
+    static int[] table = new int[6];
+
+    static {                              // runs once, on first use of Squares
+        for (int i = 0; i < table.length; i++) {
+            table[i] = i * i;
+        }
+        System.out.println("table ready");
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(Squares.table[4]);
+        System.out.println(Squares.table[5]);   // no second "table ready"
+    }
+}`}
+            output={`table ready
+16
+25`}
+          />
+        }
+      >
+        <p>
+          Write a class <code>Squares</code> with a static array <code>table</code> of the squares 0 to 25, filled by a static
+          block. Read two entries from <code>main</code> and show that the block ran only once.
+        </p>
+      </Exercise>
+
       <Recap
         items={[
           <>Static = one copy per class, shared by all objects. Access it as <code>ClassName.member</code>.</>,
           <>A static method has no <code>this</code>. To use instance members it needs an object reference.</>,
-          <><code>main</code> is static because no object exists when the JVM starts.</>,
+          <>Classically <code>main</code> is static because no object exists when the JVM starts. Since Java 25 an instance <code>void main()</code> runs too.</>,
           <>On first active use: static fields and static blocks run once, top to bottom. Constructors run on every <code>new</code>.</>,
           <>Static methods are hidden, not overridden.</>,
         ]}
@@ -500,7 +702,6 @@ const INNER_CODE = `class Phone {
     static class Charger {                   // static nested: no Phone needed
         String type;
         Charger(String type) { this.type = type; }
-        @Override public String toString() { return type; }
     }
 
     class Screen {                           // inner: tied to one Phone object
@@ -512,27 +713,32 @@ public class Main {
     public static void main(String[] args) {
         Phone.Charger a = new Phone.Charger("USB-C");
         Phone.Charger b = new Phone.Charger("Lightning");
-        System.out.println(a + " " + b);             // each charger keeps its own type
+        System.out.println(a.type + " " + b.type);   // each charger keeps its own type
 
         Phone kunals = new Phone("Kunal");
         Phone.Screen s = kunals.new Screen();        // needs an outer object
         System.out.println(s.lockText());
+    }
+}`;
 
+const ANON_CODE = `public class Main {
+    public static void main(String[] args) {
         Runnable ring = new Runnable() {             // anonymous class
             public void run() { System.out.println("anonymous ring"); }
         };
         Runnable buzz = () -> System.out.println("lambda buzz");   // same idea, Java 8+
-        ring.run(); buzz.run();
+        ring.run();
+        buzz.run();
     }
 }`;
 
 function ScreenState({ stage }: { stage: 1 | 2 | 3 }) {
   return (
     <Svg w={600} h={150} label="A Screen object holding a hidden reference to its Phone">
-      <Box x={20} y={30} w={210} h={70} tone="blue" label="PHONE OBJECT · kunals" sub={['owner = "Kunal"']} code="screen" line={22} />
+      <Box x={20} y={30} w={210} h={70} tone="blue" label="PHONE OBJECT · kunals" sub={['owner = "Kunal"']} code="screen" line={21} />
       {stage >= 2 && (
         <>
-          <Box x={370} y={30} w={210} h={70} tone={stage === 3 ? "accent" : "amber"} label="SCREEN OBJECT · s" sub={["hidden: Phone.this"]} code="screen" line={23} />
+          <Box x={370} y={30} w={210} h={70} tone={stage === 3 ? "accent" : "amber"} label="SCREEN OBJECT · s" sub={["hidden: Phone.this"]} code="screen" line={22} />
           <Arrow from={[368, 65]} to={[232, 65]} tone="accent" head="accent" label="Phone.this" />
         </>
       )}
@@ -552,7 +758,6 @@ function InnerBody() {
           ["Phone", "the outer class: a phone with a private owner"],
           ["Phone.Charger", "static nested: a charger is sold on its own, no phone needed"],
           ["Phone.Screen", "inner: a screen always belongs to one phone and shows its owner"],
-          ["Runnable", "a ring or buzz action, written as an anonymous class and as a lambda"],
         ]}
       >
         <p>
@@ -568,7 +773,7 @@ function InnerBody() {
           ["Static nested", <><code>static class Charger</code> inside a class</>, <>No: <code>new Phone.Charger(…)</code></>, <>Helper types, builders, <code>Map.Entry</code></>],
           ["Inner (non-static)", <><code>class Screen</code> inside a class</>, <>Yes: <code>kunals.new Screen()</code></>, "Needs the outer object's fields (iterators)"],
           ["Local", "Inside a method", "Scoped to that block", "Rare, one-off helpers"],
-          ["Anonymous", <><code>new Runnable() {"{ … }"}</code></>, "Created on the spot", "Callbacks; mostly replaced by lambdas"],
+          ["Anonymous", "A class with no name, written inside an expression", "Created on the spot", "One-off callbacks (see the end of the lesson)"],
         ]}
       />
 
@@ -584,40 +789,37 @@ function InnerBody() {
           <T x={150} y={18} kind="lab">
             STATIC NESTED · NO OUTER OBJECT
           </T>
-          <Box x={20} y={34} w={120} h={60} title="a" sub={['"USB-C"']} line={18} />
-          <Box x={160} y={34} w={120} h={60} title="b" sub={['"Lightning"']} line={19} />
+          <Box x={20} y={34} w={120} h={60} title="a" sub={['"USB-C"']} line={17} />
+          <Box x={160} y={34} w={120} h={60} title="b" sub={['"Lightning"']} line={18} />
           <T x={150} y={124}>
             two objects, two different types
           </T>
           <T x={520} y={18} kind="lab">
             INNER · TIED TO ONE PHONE
           </T>
-          <Box x={380} y={34} w={280} h={60} tone="blue" title="kunals : Phone" sub={['owner = "Kunal" (private)']} line="2,22" />
-          <Box x={380} y={124} w={280} h={60} tone="amber" title="s : Phone.Screen" sub={["hidden ref → kunals"]} line="11-12,23" />
+          <Box x={380} y={34} w={280} h={60} tone="blue" title="kunals : Phone" sub={['owner = "Kunal" (private)']} line="2,21" />
+          <Box x={380} y={124} w={280} h={60} tone="amber" title="s : Phone.Screen" sub={["hidden ref → kunals"]} line="10-11,22" />
           <Arrow from={[520, 122]} to={[520, 96]} tone="accent" head="accent" />
         </Svg>
       </Figure>
 
-      <Code code={INNER_CODE} hl="5,11,23" output={`USB-C Lightning
-Locked: Kunal
-anonymous ring
-lambda buzz`} />
+      <Code code={INNER_CODE} hl="5,10,22" output={`USB-C Lightning
+Locked: Kunal`} />
       <p>
-        <L line={18} /> builds a charger with no <code>Phone</code> in sight. <L line={23} /> is different: an inner class
-        needs an outer object, hence the odd <code>kunals.new Screen()</code> syntax. Inside, <L line={12} /> reads{" "}
-        <code>owner</code>, a private field of the outer object. <L line="26-28" /> is an anonymous class that implements{" "}
-        <code>Runnable</code> on the spot, and <L line={29} /> says the same thing as a lambda.
+        <L line={17} /> builds a charger with no <code>Phone</code> in sight. <L line={22} /> is different: an inner class
+        needs an outer object, hence the odd <code>kunals.new Screen()</code> syntax. Inside, <L line={11} /> reads{" "}
+        <code>owner</code>, a private field of the outer object.
       </p>
 
       <h2>What the hidden link does</h2>
       <Stepper code="screen" after={<Code id="screen" code={INNER_CODE} />}>
-        <Step line="22" caption={<>First an outer object: a <code>Phone</code> owned by Kunal.</>}>
+        <Step line="21" caption={<>First an outer object: a <code>Phone</code> owned by Kunal.</>}>
           <ScreenState stage={1} />
         </Step>
-        <Step line="23" caption={<><code>kunals.new Screen()</code> builds the inner object and stores a hidden reference to <code>kunals</code> inside it.</>}>
+        <Step line="22" caption={<><code>kunals.new Screen()</code> builds the inner object and stores a hidden reference to <code>kunals</code> inside it.</>}>
           <ScreenState stage={2} />
         </Step>
-        <Step line="12,24" caption={<><code>owner</code> in <code>lockText()</code> really means <code>Phone.this.owner</code>: it follows the hidden link.</>}>
+        <Step line="11,23" caption={<><code>owner</code> in <code>lockText()</code> really means <code>Phone.this.owner</code>: it follows the hidden link.</>}>
           <ScreenState stage={3} />
         </Step>
       </Stepper>
@@ -643,7 +845,7 @@ lambda buzz`} />
       <Callout kind="trap" title={'Trap · "static means shared" is wrong here'}>
         <p>
           A <code>static</code> nested class does <em>not</em> make its objects share fields. <code>a.type</code> and{" "}
-          <code>b.type</code> above stay different (<L line={20} /> prints both). <code>static</code> only means the class
+          <code>b.type</code> above stay different (<L line={19} /> prints both). <code>static</code> only means the class
           doesn't depend on an outer object. Also, only nested classes can be static: <code>static class Phone {"{}"}</code> at
           the top level fails with <code>error: modifier static not allowed here</code>.
         </p>
@@ -651,10 +853,6 @@ lambda buzz`} />
       <Points>
         <li>
           Creating a non-static inner class from <code>main</code> fails, because there's no outer object (the bad side above).
-        </li>
-        <li>
-          Local and anonymous classes (and lambdas) can only use local variables that are <em>effectively final</em>, meaning
-          never reassigned.
         </li>
         <li>
           An inner object keeps a hidden reference to its outer object. Holding on to the inner object therefore keeps the
@@ -668,12 +866,97 @@ lambda buzz`} />
         </p>
       </Callout>
 
+      <Deep title="Anonymous classes and lambdas (a preview)">
+        <p>
+          An anonymous class is a class with no name, written and used in one expression. Below, it fills in{" "}
+          <Later href="#/oop-java/interfaces" lesson="Interfaces">
+            <code>Runnable</code> (read it as "anything with a <code>run()</code> method")
+          </Later>{" "}
+          on the spot. Since Java 8 a{" "}
+          <Later href="#/oop-java/comparing-lambdas" lesson="Comparable, Comparator & Lambdas">
+            lambda
+          </Later>{" "}
+          says the same thing in one line, so most anonymous classes are gone from modern code.
+        </p>
+        <Code
+          id="anon"
+          code={ANON_CODE}
+          hl="3,6"
+          output={`anonymous ring
+lambda buzz`}
+        />
+        <p>
+          <L code="anon" line="3-5" /> is the anonymous class; <L code="anon" line={6} /> is the lambda. Both can only use local
+          variables that are <em>effectively final</em>, meaning never reassigned.
+        </p>
+      </Deep>
+
+      <h2>Practice</h2>
+      <Exercise
+        hint={<>Mark the class that needs no bank <code>static</code>. Create the other one with <code>sbi.new Account(...)</code>.</>}
+        solution={
+          <Code
+            id="ex-bank"
+            code={`class Bank {
+    private String name;
+    Bank(String name) { this.name = name; }
+
+    static class Rate {                       // needs no Bank
+        double percent;
+        Rate(double percent) { this.percent = percent; }
+    }
+
+    class Account {                           // belongs to one Bank
+        String holder;
+        Account(String holder) { this.holder = holder; }
+        String card() { return holder + " @ " + name; }   // reads Bank's private name
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Bank.Rate fd = new Bank.Rate(7.1);
+        Bank sbi = new Bank("SBI");
+        Bank.Account acc = sbi.new Account("Kunal");
+        System.out.println(fd.percent);
+        System.out.println(acc.card());
+    }
+}`}
+            output={`7.1
+Kunal @ SBI`}
+          />
+        }
+      >
+        <p>
+          Write a <code>Bank</code> with a private <code>name</code>, a static nested class <code>Rate</code> (an interest rate,
+          which needs no bank) and an inner class <code>Account</code> whose <code>card()</code> returns{" "}
+          <code>"Kunal @ SBI"</code> using the bank's private name. Create one of each from <code>main</code>.
+        </p>
+      </Exercise>
+      <Exercise
+        hint="Either give it an outer object, or decide the nested class doesn't need one."
+        solution={
+          <>
+            <p>
+              <code>Screen</code> is an inner class, so it needs a <code>Phone</code>. Two fixes: create it through a phone,{" "}
+              <code>Phone.Screen s = new Phone("Kunal").new Screen();</code>, or, if <code>Screen</code> didn't read{" "}
+              <code>owner</code>, mark it <code>static</code> so <code>new Phone.Screen()</code> works. Here it reads{" "}
+              <code>owner</code>, so only the first fix is right.
+            </p>
+          </>
+        }
+      >
+        <p>
+          <code>Phone.Screen s = new Phone.Screen();</code> in <code>main</code> fails with "an enclosing instance that contains
+          Phone.Screen is required". Give two ways to fix this kind of error, and say which one fits <code>Screen</code>.
+        </p>
+      </Exercise>
+
       <Recap
         items={[
           <>Static nested: no outer object needed, <code>new Outer.Nested()</code>. Its objects do not share fields.</>,
           <>Inner: needs an outer object, <code>outer.new Inner()</code>, and can read the outer's private fields.</>,
           <>Every inner object holds a hidden <code>Outer.this</code> reference, which can keep the outer alive.</>,
-          <>Anonymous classes are one-off implementations; lambdas replace most of them.</>,
           <>Only nested classes can be <code>static</code>.</>,
         ]}
       />
@@ -725,18 +1008,37 @@ public class Main {
     }
 }`;
 
-const SAFE_CODE = `class HolderPlayer {                          // 1. holder idiom (Bill Pugh): lazy and thread-safe
-    private HolderPlayer() {}
-    private static class Holder { static final HolderPlayer INSTANCE = new HolderPlayer(); }
+const EASY_CODE = `class EagerPlayer {                           // 1. eager: built when the class is initialised
+    private static final EagerPlayer INSTANCE = new EagerPlayer();
+    private EagerPlayer() { System.out.println("EagerPlayer created"); }
+    static EagerPlayer getInstance() { return INSTANCE; }
+}
+
+class HolderPlayer {                          // 2. holder: built on the first getInstance()
+    private HolderPlayer() { System.out.println("HolderPlayer created"); }
+    private static class Holder {
+        static final HolderPlayer INSTANCE = new HolderPlayer();
+    }
     static HolderPlayer getInstance() { return Holder.INSTANCE; }
 }
 
-enum EnumPlayer {                             // 2. enum singleton: the simplest safe version
-    INSTANCE;
-    int plays;
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(EagerPlayer.getInstance() == EagerPlayer.getInstance());
+        System.out.println(HolderPlayer.getInstance() == HolderPlayer.getInstance());
+    }
+}`;
+
+const DEEP_CODE = `class SyncPlayer {                            // 3. synchronized method: simple, locks on every call
+    private static SyncPlayer instance;
+    private SyncPlayer() {}
+    static synchronized SyncPlayer getInstance() {
+        if (instance == null) instance = new SyncPlayer();
+        return instance;
+    }
 }
 
-class DclPlayer {                             // 3. double-checked locking: needs volatile
+class DclPlayer {                             // 4. double-checked locking: needs volatile
     private static volatile DclPlayer instance;
     private DclPlayer() {}
     static DclPlayer getInstance() {
@@ -749,12 +1051,17 @@ class DclPlayer {                             // 3. double-checked locking: need
     }
 }
 
+enum EnumPlayer {                             // 5. enum singleton: the JVM makes exactly one
+    INSTANCE;
+    int plays;
+}
+
 public class Main {
     public static void main(String[] args) {
-        System.out.println(HolderPlayer.getInstance() == HolderPlayer.getInstance());
+        System.out.println(SyncPlayer.getInstance() == SyncPlayer.getInstance());
+        System.out.println(DclPlayer.getInstance() == DclPlayer.getInstance());
         EnumPlayer.INSTANCE.plays++;
         System.out.println(EnumPlayer.INSTANCE.plays);
-        System.out.println(DclPlayer.getInstance() == DclPlayer.getInstance());
     }
 }`;
 
@@ -811,9 +1118,9 @@ function SingletonBody() {
         title="A music app with exactly one player"
         cast={[
           ["Song", "a track with no toString(): prints as a cryptic Song@hash"],
-          ["NamedSong", "a track that overrides toString(): prints readably"],
+          ["NamedSong", "a track that writes its own toString() (overrides it): prints readably"],
           ["Player", "the audio player: there must be exactly one, or two songs play at once"],
-          ["HolderPlayer, EnumPlayer, DclPlayer", "three thread-safe ways to build the same player"],
+          ["EagerPlayer, HolderPlayer", "two safe ways to build the same player when many screens ask at once"],
         ]}
       >
         <p>
@@ -837,8 +1144,13 @@ function SingletonBody() {
           returns <code>"null"</code>).
         </li>
         <li>
-          The default <code>Object.toString()</code> gives <code>ClassName@</code> plus the hash code in hex. Override{" "}
-          <code>toString()</code> to print something useful.
+          The default <code>Object.toString()</code> gives <code>ClassName@</code> plus the hash code in hex. Write your own{" "}
+          <code>toString()</code> to print something useful. The{" "}
+          <Later href="#/oop-java/polymorphism" lesson="Polymorphism">
+            <code>@Override</code> on line 5 (a label asking the compiler to check you really are replacing the inherited
+            method)
+          </Later>{" "}
+          is optional but catches typos.
         </li>
       </Points>
       <Code
@@ -861,10 +1173,10 @@ null`}
         <Step line="11" caption={<><code>println</code> turns <code>x</code> into text with <code>String.valueOf(x)</code>. <code>x</code> isn't null, so it calls <code>x.toString()</code>.</>}>
           <Chain active={2} result="x != null → call x.toString()" />
         </Step>
-        <Step line="5,11" caption={<>The object is a <code>NamedSong</code>, so its override runs (dynamic dispatch).</>}>
+        <Step line="5,11" caption={<>The object is a <code>NamedSong</code>, which has its own <code>toString()</code>, so that version runs.</>}>
           <Chain active={3} result="NamedSong{title=Numb}" />
         </Step>
-        <Step line="1,10" caption={<><code>Song</code> doesn't override <code>toString()</code>, so <code>Object</code>'s version runs: class name, <code>@</code>, hash in hex.</>}>
+        <Step line="1,10" caption={<><code>Song</code> has no <code>toString()</code> of its own, so <code>Object</code>'s version runs: class name, <code>@</code>, hash in hex.</>}>
           <Chain active={3} result="Object.toString() → Song@1dbd16a6" bad />
         </Step>
         <Step line="12-13" caption={<>For <code>null</code>, <code>String.valueOf</code> returns <code>"null"</code> and stops. No <code>toString()</code> call, so no <code>NullPointerException</code>.</>}>
@@ -909,7 +1221,7 @@ true`} />
         <Step line="18,9" caption={<>First call. <code>instance == null</code> is true, so we go inside the <code>if</code>.</>}>
           <PlayerState made={false} refs={[]} note="null → must create" />
         </Step>
-        <Step line="10,4-5" caption={<>The private constructor is allowed here: we're inside <code>Player</code>. It prints <code>Player created</code>, and the object is stored in <code>instance</code>.</>}>
+        <Step line="10,4-5" caption={<>The private constructor is allowed here: we're inside <code>Player</code>. Its print line runs, and the object is stored in <code>instance</code>.</>}>
           <PlayerState made refs={[]} note="prints: Player created" />
         </Step>
         <Step line="12,18" caption={<><code>return instance</code>: <code>obj1</code> now points at the object.</>}>
@@ -937,14 +1249,18 @@ true`} />
         </Side>
       </Compare>
 
-      <Callout kind="modern" title="Make it thread-safe">
-        <p>
-          The lazy version above is <strong>not thread-safe</strong>: two threads can both see <code>null</code> on{" "}
-          <L code="main" line={9} /> and both run <L code="main" line={10} />, creating two players. Interviewers often ask for
-          a fix. The three standard answers are below. The enum version also survives serialization and reflection attacks,
-          which is why <em>Effective Java</em> recommends it.
-        </p>
-      </Callout>
+      <h2>When two screens ask at the same moment</h2>
+      <p>
+        A real app does several things at once: playing music while downloading the next song. Each of these jobs is a{" "}
+        <Later href="#/os/java-threads" lesson="Java threads, locks and the memory model">
+          thread (one line of work inside a program, running alongside the others)
+        </Later>
+        . Two threads can run the same method at the same moment.
+      </p>
+      <p>
+        The lazy version above is then <strong>not safe</strong>: two threads can both see <code>null</code> on{" "}
+        <L code="main" line={9} /> before either has stored a player, and both run <L code="main" line={10} />.
+      </p>
       <Figure caption="The race in the lazy version: both threads pass the null check before either assigns.">
         <Svg w={640} h={150} label="Two threads racing through getInstance">
           <T x={20} y={30} kind="lab" anchor="start">
@@ -964,24 +1280,161 @@ true`} />
           </T>
         </Svg>
       </Figure>
-      <Code id="safe" code={SAFE_CODE} hl="3,8,13" output={`true
-1
-true`} />
+      <p>
+        The two simplest fixes need nothing new. They lean on a rule from <a href="#/oop-java/static">the static lesson</a>: a
+        class's static fields are set up exactly once, and the JVM makes sure of that even when many threads arrive together.
+      </p>
+      <Code
+        id="safe"
+        code={EASY_CODE}
+        hl="2,10"
+        output={`EagerPlayer created
+true
+HolderPlayer created
+true`}
+      />
       <Table
         head={["Version", "How it stays single"]}
         rows={[
-          [<L code="safe" line="1-5">Holder idiom</L>, <>The JVM initialises the nested <code>Holder</code> class only on first use of <code>getInstance()</code>, and class initialisation is thread-safe.</>],
-          [<L code="safe" line="7-10">Enum</L>, <>The JVM guarantees exactly one <code>INSTANCE</code>, even across serialization and reflection.</>],
-          [<L code="safe" line="12-23">Double-checked locking</L>, <>Locks only when <code>null</code>, then checks again. <code>volatile</code> stops another thread seeing a half-built object.</>],
+          [<L code="safe" line="1-5">Eager</L>, <>The player is built while <code>EagerPlayer</code>'s static fields are set up, before anyone can call <code>getInstance()</code>. Simple; the cost is that it's built even if never used.</>],
+          [<L code="safe" line="7-13">Holder idiom</L>, <>The nested <code>Holder</code> class is set up only when <code>getInstance()</code> first touches it, so the player is built lazily, and still only once.</>],
         ]}
       />
+
+      <Callout kind="tip" title="Singleton in real projects">
+        <p>
+          Interviewers love the singleton, but production code often avoids it. A singleton is a hidden global: every class that
+          calls <code>Player.getInstance()</code> is welded to the real player, so a unit test can't swap in a fake one.
+          Frameworks such as Spring prefer <strong>dependency injection</strong>: create one <code>Player</code> at start-up and
+          pass it in to whoever needs it (for example through their constructor).
+        </p>
+      </Callout>
+
+      <Deep title="Go deeper: synchronized, double-checked locking with volatile, and the enum singleton">
+        <p>
+          These need locks and the memory model, taught in{" "}
+          <a href="#/os/java-threads">Java threads, locks and the memory model</a>. In short, <code>synchronized</code> lets only
+          one thread into a block at a time, and <code>volatile</code> makes a field's latest value visible to every thread.
+        </p>
+        <Code id="deep" code={DEEP_CODE} hl="4,11,23" output={`true
+true
+1`} />
+        <Table
+          head={["Version", "How it stays single"]}
+          rows={[
+            [<L code="deep" line="1-8">synchronized method</L>, <>Only one thread at a time runs <code>getInstance()</code>. Correct, but every call pays for the lock.</>],
+            [<L code="deep" line="10-21">Double-checked locking</L>, <>Locks only while <code>instance</code> is still <code>null</code>, then checks again inside. <code>volatile</code> stops another thread seeing a half-built object.</>],
+            [<L code="deep" line="23-26">Enum</L>, <>The JVM guarantees exactly one <code>INSTANCE</code>. It also survives serialization (saving and reloading the object) and reflection tricks that call the private constructor, which is why <em>Effective Java</em> recommends it.</>],
+          ]}
+        />
+      </Deep>
+
+      <h2>Practice</h2>
+      <Exercise
+        hint={<>Same three parts as <code>Player</code>: private constructor, private static field, static <code>getInstance()</code>. Add an ordinary field for the count.</>}
+        solution={
+          <Code
+            id="ex-log"
+            code={`class Logger {
+    private static Logger instance;
+    private int lines;
+
+    private Logger() {}
+
+    public static Logger getInstance() {
+        if (instance == null) {
+            instance = new Logger();
+        }
+        return instance;
+    }
+
+    void log(String msg) {
+        lines++;
+        System.out.println(lines + ": " + msg);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Logger.getInstance().log("app started");
+        Logger.getInstance().log("song played");   // same Logger, so the count goes on
+    }
+}`}
+            output={`1: app started
+2: song played`}
+          />
+        }
+      >
+        <p>
+          The music app needs one <code>Logger</code> that numbers every line it prints. Write it as a lazy singleton with a{" "}
+          <code>log(String)</code> method, and call it twice from <code>main</code> through <code>getInstance()</code>.
+        </p>
+      </Exercise>
+      <Exercise
+        hint={<>Build the object in a <code>private static final</code> field.</>}
+        solution={
+          <Code
+            id="ex-config"
+            code={`class Config {
+    private static final Config INSTANCE = new Config();
+    String theme = "dark";
+
+    private Config() {}
+
+    static Config getInstance() { return INSTANCE; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Config.getInstance().theme = "light";
+        System.out.println(Config.getInstance().theme);
+    }
+}`}
+            output="light"
+          />
+        }
+      >
+        <p>
+          Write the app's <code>Config</code> as an <em>eager</em> singleton with a <code>theme</code> field. Change the theme
+          through one <code>getInstance()</code> call and read it through another, to show both calls reach the same object.
+        </p>
+      </Exercise>
+      <Exercise
+        hint={<>The method must be <code>public String toString()</code>, exactly.</>}
+        solution={
+          <Code
+            id="ex-song"
+            code={`class Song {
+    String title, artist;
+    Song(String title, String artist) { this.title = title; this.artist = artist; }
+
+    public String toString() {
+        return title + " by " + artist;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(new Song("Numb", "Linkin Park"));
+    }
+}`}
+            output="Numb by Linkin Park"
+          />
+        }
+      >
+        <p>
+          Give a <code>Song(title, artist)</code> class a <code>toString()</code> so that <code>System.out.println</code> prints{" "}
+          <code>Numb by Linkin Park</code> instead of <code>Song@…</code>.
+        </p>
+      </Exercise>
 
       <Recap
         items={[
           <><code>println(obj)</code> → <code>String.valueOf(obj)</code> → <code>obj.toString()</code>, or <code>"null"</code> for null.</>,
           <>Without an override you get <code>ClassName@hash</code>. Override <code>toString()</code>.</>,
           <>Singleton = private constructor + private static field + public static <code>getInstance()</code>.</>,
-          <>The plain lazy singleton isn't thread-safe. Use the holder idiom, an enum, or double-checked locking with <code>volatile</code>.</>,
+          <>The plain lazy singleton isn't safe when two threads call it at once. The eager version and the holder idiom fix it with no new keywords; an enum or double-checked locking with <code>volatile</code> are the advanced options.</>,
+          <>In real projects, passing one shared object in (dependency injection) is often better: singletons are hard to unit-test.</>,
         ]}
       />
     </>

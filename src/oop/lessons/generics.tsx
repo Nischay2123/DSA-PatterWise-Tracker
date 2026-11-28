@@ -5,6 +5,8 @@ import {
   Callout,
   Code,
   Compare,
+  Deep,
+  Exercise,
   Figure,
   L,
   Points,
@@ -136,6 +138,23 @@ public class Main {
     }
 }`;
 
+const FIRST_CODE = `import java.util.*;
+
+public class Main {
+    static <T> T first(List<T> xs) {        // <T> before the return type: this method's own type parameter
+        return xs.get(0);
+    }
+
+    public static void main(String[] args) {
+        List<String> names = List.of("Kunal", "Rahul");
+        List<Integer> marks = List.of(70, 85);
+        String n = first(names);            // T is inferred as String
+        int m = first(marks);               // T is inferred as Integer
+        System.out.println(n + " " + m);
+        // int bad = first(names);          // compile error: String cannot be converted to int
+    }
+}`;
+
 const BOUND_CODE = `import java.util.*;
 
 class Stats<T extends Number> {                  // T must be Number or a subclass
@@ -149,25 +168,71 @@ class Stats<T extends Number> {                  // T must be Number or a subcla
 }
 
 public class Main {
-    static double total(List<? extends Number> nums) {   // reads Numbers: producer
-        double s = 0;
-        for (Number n : nums) s += n.doubleValue();
-        return s;
-    }
-    static void fill(List<? super Integer> out) {        // writes Integers: consumer
-        out.add(1); out.add(2);
-    }
-
     public static void main(String[] args) {
         Stats<Integer> st = new Stats<>();
         st.add(4); st.add(5);
         System.out.println(st.sum());
-        // new Stats<String>();                          // compile error: String isn't a Number
+        // new Stats<String>();                  // compile error: String isn't a Number
+    }
+}`;
 
-        System.out.println(total(List.of(1, 2.5, 3L)));
+const INV_CODE = `import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<Integer> marks = new ArrayList<>(List.of(70, 85));
+        List<Number> nums = marks;          // not allowed
+        nums.add(2.5);                      // ...because this would put a Double into marks
+    }
+}`;
+
+const ARR_CODE = `public class Main {
+    public static void main(String[] args) {
+        Integer[] marks = {70, 85};
+        Number[] nums = marks;              // compiles: arrays are covariant
+        nums[0] = 2.5;                      // a Double into an Integer[]
+        System.out.println("never printed");
+    }
+}`;
+
+const STRICT_CODE = `import java.util.*;
+
+public class Main {
+    static double total(List<Number> nums) {        // no wildcard
+        double s = 0;
+        for (Number n : nums) s += n.doubleValue();
+        return s;
+    }
+    public static void main(String[] args) {
+        System.out.println(total(List.of(1, 2.5, 3L)));   // compiles: Java builds a List<Number> here
+        List<Integer> marks = List.of(70, 85, 90);
+        System.out.println(total(marks));                 // an existing List<Integer>
+    }
+}`;
+
+const WILD_CODE = `import java.util.*;
+
+public class Main {
+    static double total(List<? extends Number> nums) {   // reads Numbers out: producer
+        double s = 0;
+        for (Number n : nums) s += n.doubleValue();
+        // nums.add(1);                                  // compile error: can't write
+        return s;
+    }
+    static void fill(List<? super Integer> out) {        // writes Integers in: consumer
+        out.add(1); out.add(2);
+    }
+
+    public static void main(String[] args) {
+        List<Integer> marks = List.of(70, 85, 90);
+        List<Double> prices = List.of(9.5, 0.5);
+        System.out.println(total(marks) + " " + total(prices));
+
         List<Number> sink = new ArrayList<>();
+        List<Object> bag = new ArrayList<>();
         fill(sink);
-        System.out.println(sink);
+        fill(bag);
+        System.out.println(sink + " " + bag);
     }
 }`;
 
@@ -341,8 +406,8 @@ function GenericsBody() {
       <h2>The rules of generics</h2>
       <Points>
         <li>
-          <strong>No primitives:</strong> <code>{"List<int>"}</code> isn't allowed. Use <code>{"List<Integer>"}</code> and
-          let autoboxing do the work.
+          <strong>No primitives:</strong> <code>{"List<int>"}</code> isn't allowed. Use <code>{"List<Integer>"}</code>. Java
+          converts <code>int</code> to <code>Integer</code> and back for you; this is called <em>autoboxing</em>.
         </li>
         <li>
           <strong>
@@ -364,25 +429,151 @@ function GenericsBody() {
 
       <Code id="erasure" code={ERASURE_CODE} hl="7" output="true" />
 
-      <Compare>
-        <Side kind="bad" title="new T[] does not compile">
-          <Code id="newT" code={`class Box<T> { T[] data = new T[2]; }`} outputKind="compile" output="error: generic array creation" />
-        </Side>
-        <Side kind="bad" title="Overloads that erase to the same method">
-          <Code
-            id="clash"
-            code={`static void f(List<String> list) { }\nstatic void f(List<Integer> list) { }`}
-            outputKind="compile"
-            output="error: name clash: f(List<Integer>) and f(List<String>) have the same erasure"
-          />
-        </Side>
-      </Compare>
+      <Deep title="What erasure forbids, as compiler errors (optional)">
+        <Compare>
+          <Side kind="bad" title="new T[] does not compile">
+            <Code id="newT" code={`class Box<T> { T[] data = new T[2]; }`} outputKind="compile" output="error: generic array creation" />
+          </Side>
+          <Side kind="bad" title="Overloads that erase to the same method">
+            <Code
+              id="clash"
+              code={`static void f(List<String> list) { }\nstatic void f(List<Integer> list) { }`}
+              outputKind="compile"
+              output="error: name clash: f(List<Integer>) and f(List<String>) have the same erasure"
+            />
+          </Side>
+        </Compare>
+      </Deep>
 
-      <h2>Bounded types and wildcards</h2>
+      <h2>Generic methods</h2>
+      <p>
+        A whole class doesn't have to be generic. A single method can have its own type parameter. Write{" "}
+        <code>{"<T>"}</code> just before the return type, as on <L line={4} code="first" />.
+      </p>
+      <p>
+        You never pass <code>T</code> yourself. Java looks at the argument and works it out, which is called{" "}
+        <em>type inference</em>. Below, <code>first(names)</code> gives back a <code>String</code> and{" "}
+        <code>first(marks)</code> an <code>Integer</code>, from the same method.
+      </p>
+      <Figure caption={<>One method, two calls. The compiler picks <code>T</code> from the list you pass in.</>}>
+        <Svg w={640} h={150} label="Type inference for a generic method">
+          <Box x={20} y={20} w={220} h={52} tone="blue" title="first(names)" sub={["names: List<String>"]} code="first" line={11} />
+          <Box x={20} y={84} w={220} h={52} tone="blue" title="first(marks)" sub={["marks: List<Integer>"]} code="first" line={12} />
+          <Box x={300} y={50} w={180} h={56} tone="accent" title="<T> T first(List<T>)" code="first" line="4-6" />
+          <Arrow from={[242, 46]} to={[298, 70]} label="T = String" labelAt={[268, 40]} />
+          <Arrow from={[242, 110]} to={[298, 88]} label="T = Integer" labelAt={[268, 128]} />
+          <T x={560} y={70} kind="g">
+            {'"Kunal"'}
+          </T>
+          <T x={560} y={96} kind="g">
+            70
+          </T>
+        </Svg>
+      </Figure>
+      <Code id="first" code={FIRST_CODE} hl="4" output="Kunal 70" />
+      <p>
+        <L line={11} code="first" /> needs no cast. Un-commenting <L line={14} code="first" /> fails to compile, because{" "}
+        <code>T</code> is <code>String</code> there. <code>Collections.max</code> and <code>List.of</code> are generic methods
+        you already use.
+      </p>
+
+      <h2>Bounded types</h2>
       <p>
         <code>{"<T extends Number>"}</code> limits what <code>T</code> can be. In return, the class may call{" "}
         <code>Number</code> methods on a <code>T</code>, like <code>doubleValue()</code> on <L line={8} code="bound" />.
-        Wildcards do the same job for method parameters, when the method doesn't need a name for the type.
+        (Here <code>extends</code> means "is or is a subtype of".)
+      </p>
+      <Code id="bound" code={BOUND_CODE} hl="3,8" output="9.0" />
+      <p>
+        <L line={17} code="bound" /> prints <code>9.0</code>, the sum of 4 and 5 as a double. <L line={18} code="bound" /> would
+        not compile:
+      </p>
+      <Code id="bound-bad" code={`new Stats<String>();`} outputKind="compile" output="error: type argument String is not within bounds of type-variable T" />
+
+      <h2>Generics are invariant</h2>
+      <p>
+        <code>Integer</code> is a subtype of <code>Number</code>. You might expect <code>{"List<Integer>"}</code> to be a
+        subtype of <code>{"List<Number>"}</code> too. It is not. <em>Invariant</em> means: different type arguments give
+        unrelated types, whatever the relation between the arguments.
+      </p>
+      <p>
+        The why is on <L line={7} code="inv" />. If the assignment on <L line={6} code="inv" /> were allowed,{" "}
+        <code>nums</code> and <code>marks</code> would be the same list, and <code>nums.add(2.5)</code> would put a Double
+        inside a list of Integers.
+      </p>
+      <Figure
+        caption={
+          <>
+            Two names for one list. The compiler stops the assignment, so the Double can never get in. Arrays allow it and only
+            fail when the program runs.
+          </>
+        }
+      >
+        <Svg w={640} h={160} label="Why List of Integer is not a List of Number">
+          <Box x={20} y={20} w={190} h={50} tone="blue" title="marks" sub={["List<Integer>"]} code="inv" line={5} />
+          <Box x={20} y={90} w={190} h={50} tone="red" title="nums" sub={["List<Number>"]} code="inv" line={6} />
+          <Box x={300} y={50} w={150} h={56} tone="plain" title="[70, 85, 2.5?]" code="inv" line={7} />
+          <Arrow from={[212, 45]} to={[298, 70]} />
+          <Arrow from={[212, 115]} to={[298, 90]} tone="red" head="red" dashed />
+          <T x={545} y={72} kind="r">
+            ✗ compile error
+          </T>
+          <T x={545} y={92} kind="s">
+            the Double never gets in
+          </T>
+        </Svg>
+      </Figure>
+      <Compare>
+        <Side kind="good" title="Generics: caught at compile time">
+          <Code
+            id="inv"
+            code={INV_CODE}
+            hl="6"
+            outputKind="compile"
+            output={`Main.java:6: error: incompatible types: List<Integer> cannot be converted to List<Number>
+        List<Number> nums = marks;          // not allowed
+                            ^`}
+          />
+        </Side>
+        <Side kind="bad" title="Arrays: fail at runtime">
+          <Code
+            id="arr"
+            code={ARR_CODE}
+            hl="4-5"
+            outputKind="runtime"
+            output={`Exception in thread "main" java.lang.ArrayStoreException: java.lang.Double
+	at Main.main(Main.java:5)`}
+          />
+          <p>
+            Arrays are <em>covariant</em>: an <code>Integer[]</code> is a <code>Number[]</code>. So the bad write compiles, and
+            the JVM catches it only when <L line={5} code="arr" /> runs.
+          </p>
+        </Side>
+      </Compare>
+
+      <h2>Wildcards: when you need them</h2>
+      <p>
+        Invariance bites when a method takes a list. <code>total</code> below takes a <code>{"List<Number>"}</code>. Passing a
+        fresh <code>List.of(1, 2.5, 3L)</code> works, because Java builds that new list as a <code>{"List<Number>"}</code> to
+        fit. But an <em>existing</em> <code>{"List<Integer>"}</code> variable is rejected:
+      </p>
+      <Code
+        id="strict"
+        code={STRICT_CODE}
+        hl="4,12"
+        outputKind="compile"
+        output={`Main.java:12: error: incompatible types: List<Integer> cannot be converted to List<Number>
+        System.out.println(total(marks));                 // an existing List<Integer>
+                                 ^`}
+      />
+      <p>
+        A <em>wildcard</em> <code>?</code> means "some type I don't name". <code>{"List<? extends Number>"}</code> means "a list
+        of Number or of some subtype of Number". It accepts <code>{"List<Integer>"}</code>, <code>{"List<Double>"}</code> and{" "}
+        <code>{"List<Number>"}</code>.
+      </p>
+      <p>
+        The price: you can read Numbers out, but you can't add to it. Java doesn't know if it's really a list of Integers or
+        of Doubles, so any <code>add</code> could be the bad write from above.
       </p>
 
       <Figure
@@ -394,32 +585,124 @@ function GenericsBody() {
         }
       >
         <Svg w={660} h={170} label="PECS: reading from extends, writing into super">
-          <Box x={20} y={30} w={220} h={56} tone="blue" title={"List<? extends Number>"} sub={["List.of(1, 2.5, 3L)"]} code="bound" line="14,29" />
+          <Box x={20} y={30} w={220} h={56} tone="blue" title={"List<? extends Number>"} sub={["marks, prices"]} code="wild" line="4,15-17" />
           <Arrow from={[242, 58]} to={[400, 58]} tone="green" head="green" label="read: Number" />
-          <Box x={405} y={30} w={235} h={56} tone="green" title="total(nums)" sub={["sum = 6.5"]} code="bound" line="14-17" />
-          <Box x={405} y={100} w={235} h={56} tone="green" title="fill(out)" sub={["out.add(1); out.add(2);"]} code="bound" line="19-20" />
+          <Box x={405} y={30} w={235} h={56} tone="green" title="total(nums)" sub={["245.0 and 10.0"]} code="wild" line="4-9" />
+          <Box x={405} y={100} w={235} h={56} tone="green" title="fill(out)" sub={["out.add(1); out.add(2);"]} code="wild" line="10-12" />
           <Arrow from={[403, 128]} to={[244, 128]} tone="accent" head="accent" label="write: Integer" />
-          <Box x={20} y={100} w={220} h={56} tone="amber" title={"List<? super Integer>"} sub={["sink: List<Number>"]} code="bound" line="19,30-31" />
+          <Box x={20} y={100} w={220} h={56} tone="amber" title={"List<? super Integer>"} sub={["sink, bag"]} code="wild" line="10,19-22" />
         </Svg>
       </Figure>
 
-      <Code id="bound" code={BOUND_CODE} hl="3,14,19" output={`9.0\n6.5\n[1, 2]`} />
+      <Code id="wild" code={WILD_CODE} hl="4,10" output={`245.0 10.0\n[1, 2] [1, 2]`} />
 
       <p>
-        <L line={26} code="bound" /> prints <code>9.0</code>, the sum of 4 and 5 as a double. <L line={29} code="bound" />{" "}
-        mixes an Integer, a Double and a Long: all are Numbers, so <code>? extends Number</code> accepts the list.{" "}
-        <L line={31} code="bound" /> passes a <code>{"List<Number>"}</code> where <code>{"? super Integer"}</code> is
-        expected, which is fine because a Number list can hold Integers. <L line={27} code="bound" /> would not compile:
+        <L line={17} code="wild" /> passes the existing <code>marks</code> and <code>prices</code> lists: 70 + 85 + 90 = 245
+        and 9.5 + 0.5 = 10. Un-commenting <L line={7} code="wild" /> fails to compile: you can't add to an{" "}
+        <code>? extends</code> list. <L line="21-22" code="wild" /> pass a <code>{"List<Number>"}</code> and a{" "}
+        <code>{"List<Object>"}</code> where <code>{"? super Integer"}</code> is expected. Both can hold Integers, so{" "}
+        <code>fill</code> may add to them.
       </p>
-      <Code id="bound-bad" code={`new Stats<String>();`} outputKind="compile" output="error: type argument String is not within bounds of type-variable T" />
 
       <Callout kind="tip" title="PECS: producer extends, consumer super">
         <p>
-          Most tutorials stop at <code>? extends</code>. The companion rule is that if a method only <em>reads</em> Ts out of
-          a collection, take <code>? extends T</code>; if it only <em>writes</em> Ts in, take <code>? super T</code>.{" "}
-          <code>Collections.copy(dest, src)</code> uses both.
+          If a parameter only <em>produces</em> Ts for you (you read from it), take <code>? extends T</code>. If it only{" "}
+          <em>consumes</em> Ts (you write into it), take <code>? super T</code>. If you do both, use plain <code>T</code>.{" "}
+          <code>Collections.copy(dest, src)</code> uses both wildcards.
         </p>
       </Callout>
+
+      <Exercise
+        title="Write it"
+        hint={<>Two type parameters: <code>{"class Pair<A, B>"}</code>. <code>swap()</code> returns a <code>{"Pair<B, A>"}</code>.</>}
+        solution={
+          <Code
+            id="ex-pair"
+            code={`class Pair<A, B> {
+    private final A first;
+    private final B second;
+    Pair(A first, B second) { this.first = first; this.second = second; }
+    A getFirst()  { return first; }
+    B getSecond() { return second; }
+    Pair<B, A> swap() { return new Pair<>(second, first); }
+    @Override public String toString() { return "(" + first + ", " + second + ")"; }
+}
+public class Main {
+    public static void main(String[] args) {
+        Pair<String, Integer> p = new Pair<>("Kunal", 89);
+        Pair<Integer, String> q = p.swap();
+        int marks = q.getFirst();
+        System.out.println(p + " " + q + " " + marks);
+    }
+}`}
+            output="(Kunal, 89) (89, Kunal) 89"
+          />
+        }
+      >
+        Write a generic <code>{"Pair<A, B>"}</code> holding a name and a mark, with getters and a <code>swap()</code> that returns
+        the pair the other way round. Show that <code>q.getFirst()</code> needs no cast.
+      </Exercise>
+      <Exercise
+        title="Write it"
+        hint={<>Bound <code>T</code> so you can call <code>compareTo</code>: <code>{"<T extends Comparable<T>>"}</code>.</>}
+        solution={
+          <Code
+            id="ex-max"
+            code={`import java.util.*;
+
+public class Main {
+    static <T extends Comparable<T>> T max(List<T> xs) {
+        T best = xs.get(0);
+        for (T x : xs) if (x.compareTo(best) > 0) best = x;
+        return best;
+    }
+    public static void main(String[] args) {
+        System.out.println(max(List.of(70, 95, 85)));
+        System.out.println(max(List.of("Kunal", "Rahul", "Karan")));
+    }
+}`}
+            output={`95
+Rahul`}
+          />
+        }
+      >
+        Write a generic method <code>max(List&lt;T&gt; xs)</code> that returns the largest element. It must work for a list of
+        marks and for a list of names.
+      </Exercise>
+      <Exercise
+        title="Write it"
+        hint={<>The method only <em>writes</em> Integers in. Which PECS word is that?</>}
+        solution={
+          <>
+            <Code
+              id="ex-addall"
+              code={`import java.util.*;
+
+public class Main {
+    static void addAll(List<? super Integer> out, int n) {
+        for (int i = 1; i <= n; i++) out.add(i);
+    }
+    public static void main(String[] args) {
+        List<Integer> ints = new ArrayList<>();
+        List<Number> nums = new ArrayList<>();
+        List<Object> objs = new ArrayList<>();
+        addAll(ints, 3); addAll(nums, 2); addAll(objs, 1);
+        System.out.println(ints + " " + nums + " " + objs);
+    }
+}`}
+              output="[1, 2, 3] [1, 2] [1]"
+            />
+            <p>
+              <code>{"? extends Number"}</code> would not work: Java couldn't be sure the list accepts an Integer (it might be a
+              list of Doubles), so <code>out.add(i)</code> would not compile.
+            </p>
+          </>
+        }
+      >
+        Write <code>addAll(out, n)</code> that adds 1 to n into <code>out</code>. It must accept a <code>{"List<Integer>"}</code>,
+        a <code>{"List<Number>"}</code> and a <code>{"List<Object>"}</code>. Then explain why <code>{"? extends Number"}</code>{" "}
+        would not work.
+      </Exercise>
 
       <Recap
         items={[
@@ -430,6 +713,14 @@ function GenericsBody() {
           <>
             Erasure: at runtime <code>T</code> is gone. So no primitives, no <code>new T[]</code>, no overloads that differ
             only in type argument.
+          </>,
+          <>
+            A generic method declares its own <code>{"<T>"}</code> before the return type; Java infers <code>T</code> from the
+            arguments.
+          </>,
+          <>
+            Generics are invariant: <code>{"List<Integer>"}</code> is not a <code>{"List<Number>"}</code> (compile error).
+            Arrays are covariant and fail at runtime with <code>ArrayStoreException</code>.
           </>,
           <>
             <code>{"<T extends Number>"}</code> bounds a type and unlocks its methods. PECS: read with{" "}
@@ -762,6 +1053,80 @@ compare(Sachin, Karan) = -1
         ]}
       />
 
+      <Exercise
+        title="Write it"
+        hint={<>Build the Comparator from a key with <code>Comparator.comparing</code>, then add a tie-breaker with{" "}
+          <code>thenComparing</code>.</>}
+        solution={<Code id="ex-words" code={`import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        String[] words = { "pear", "fig", "apple", "kiwi", "date" };
+        Arrays.sort(words, Comparator.comparing(String::length).thenComparing(Comparator.naturalOrder()));
+        System.out.println(Arrays.toString(words));
+    }
+}`} output="[fig, date, kiwi, pear, apple]" />}
+      >
+        Sort <code>{'{ "pear", "fig", "apple", "kiwi", "date" }'}</code> by length, and words of the same length
+        alphabetically. Use one line with <code>Arrays.sort</code>.
+      </Exercise>
+      <Exercise
+        title="Write it"
+        hint={<>Use <code>Integer.compare</code> inside <code>compareTo</code>, never subtraction.</>}
+        solution={
+          <Code
+            id="ex-book"
+            code={`import java.util.*;
+
+class Book implements Comparable<Book> {
+    final String title; final int year;
+    Book(String title, int year) { this.title = title; this.year = year; }
+    @Override public int compareTo(Book o) { return Integer.compare(year, o.year); }
+    @Override public String toString() { return title + "(" + year + ")"; }
+}
+public class Main {
+    public static void main(String[] args) {
+        List<Book> shelf = new ArrayList<>(List.of(
+            new Book("Godaan", 1936), new Book("Gitanjali", 1910), new Book("Malgudi Days", 1943), new Book("Discovery of India", 1946)));
+        Collections.sort(shelf);                                  // natural order: by year
+        System.out.println(shelf);
+        shelf.sort((a, b) -> a.title.compareTo(b.title));         // lambda: by title
+        System.out.println(shelf);
+    }
+}`}
+            output={`[Gitanjali(1910), Godaan(1936), Malgudi Days(1943), Discovery of India(1946)]
+[Discovery of India(1946), Gitanjali(1910), Godaan(1936), Malgudi Days(1943)]`}
+          />
+        }
+      >
+        Write <code>Book</code> (title, year) whose natural order is by year. Sort a list of four books by that order, then
+        re-sort it by title with a lambda Comparator.
+      </Exercise>
+      <Exercise
+        title="Write it"
+        hint={<>Your interface needs exactly one abstract method, <code>boolean test(int n)</code>.</>}
+        solution={<Code id="ex-check" code={`@FunctionalInterface
+interface Check { boolean test(int n); }
+
+public class Main {
+    static int count(int[] a, Check c) {
+        int k = 0;
+        for (int x : a) if (c.test(x)) k++;
+        return k;
+    }
+    public static void main(String[] args) {
+        int[] a = { -3, 4, 7, 10, 0, -8 };
+        Check isEven = n -> n % 2 == 0;
+        Check isPositive = n -> n > 0;
+        System.out.println(count(a, isEven) + " " + count(a, isPositive));
+    }
+}`} output="4 3" />}
+      >
+        Write your own functional interface <code>Check</code> and a method <code>count(int[] a, Check c)</code> that counts the
+        elements passing the check. Using lambdas, count the even numbers and the positive numbers in{" "}
+        <code>{'{ -3, 4, 7, 10, 0, -8 }'}</code>.
+      </Exercise>
+
       <Recap
         items={[
           <>
@@ -791,7 +1156,7 @@ const EXC_CODE = `class NameTakenException extends Exception {        // custom 
 public class Main {
     static int split(int bill, int people) {
         try {
-            if (people == 0) throw new ArithmeticException("please do not divide by zero");
+            if (people <= 0) throw new IllegalArgumentException("need at least 1 person");
             return bill / people;
         } finally {
             System.out.println("split(" + bill + ", " + people + ") done");
@@ -807,7 +1172,7 @@ public class Main {
             System.out.println(split(10, 2));
             System.out.println(split(3, 0));
             System.out.println("never printed");
-        } catch (ArithmeticException e) {             // specific first...
+        } catch (IllegalArgumentException e) {        // specific first...
             System.out.println("caught: " + e.getMessage());
         } catch (Exception e) {                       // ...general last
             System.out.println("something else");
@@ -824,11 +1189,86 @@ public class Main {
     }
 }`;
 
+const OVERRIDE_CODE = `import java.io.*;
+
+class Reader {
+    void read() throws FileNotFoundException { }
+}
+class NetReader extends Reader {
+    @Override void read() throws IOException { }    // broader than FileNotFoundException
+}
+
+public class Main {
+    public static void main(String[] args) { }
+}`;
+
+const FIN_RET_CODE = `public class Main {
+    static int pick() {
+        try {
+            return 1;
+        } finally {
+            return 2;               // replaces the 1
+        }
+    }
+    public static void main(String[] args) {
+        System.out.println(pick());
+    }
+}`;
+
+const MULTI_CODE = `public class Main {
+    static void setSeat(String input) {
+        int[] seats = new int[3];
+        try {
+            seats[Integer.parseInt(input)] = 1;
+            System.out.println("seat " + input + " booked");
+        } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {   // one handler, two types
+            System.out.println("bad seat '" + input + "': " + e.getClass().getSimpleName());
+        }
+    }
+    public static void main(String[] args) {
+        setSeat("1");
+        setSeat("abc");
+        setSeat("7");
+    }
+}`;
+
+const REAL_CODE = `import java.io.IOException;
+
+class MemberStoreException extends RuntimeException {    // custom UNCHECKED exception
+    MemberStoreException(String message, Throwable cause) { super(message, cause); }
+}
+
+class Ledger implements AutoCloseable {
+    void write(String line) throws IOException { throw new IOException("disk full"); }
+    @Override public void close() throws IOException { throw new IOException("close failed"); }
+}
+
+public class Main {
+    static void save(String name) {
+        try (Ledger ledger = new Ledger()) {
+            ledger.write(name);
+        } catch (IOException e) {
+            throw new MemberStoreException("could not save " + name, e);   // chain the cause
+        }
+    }
+
+    public static void main(String[] args) {
+        try {
+            save("Rahul");
+        } catch (MemberStoreException e) {
+            System.out.println(e.getMessage());
+            System.out.println("cause: " + e.getCause().getMessage());
+            for (Throwable s : e.getCause().getSuppressed())
+                System.out.println("suppressed: " + s.getMessage());
+        }
+    }
+}`;
+
 const EXC_OUT = [
   "split(10, 2) done",
   "5",
   "split(3, 0) done",
-  "caught: please do not divide by zero",
+  "caught: need at least 1 person",
   "this will always execute",
   "registered Rahul",
   "custom: Kunal is already a member",
@@ -870,7 +1310,7 @@ function ExceptionsBody() {
       <Scenario
         title="A club treasurer's app"
         cast={[
-          ["split", "splits a bill between people; zero people is a bug, so it throws an unchecked exception"],
+          ["split", "splits a bill between people; zero people is a bad argument, so it throws an unchecked exception"],
           ["register", "signs up a new member; a taken name is an expected problem, so it throws a checked one"],
           ["NameTakenException", "our own checked exception: \"that name is already a member\""],
           ["Main", "the front desk: catches what goes wrong and always tidies up"],
@@ -887,9 +1327,9 @@ function ExceptionsBody() {
       <Figure
         caption={
           <>
-            <code>3 / 0</code> style bugs throw <code>ArithmeticException</code>, a <code>RuntimeException</code>, which is
-            an <code>Exception</code>, which is a <code>Throwable</code>. A <code>catch</code> for a parent type also catches
-            every child type. That is why catch order matters.
+            <code>split(3, 0)</code> throws <code>IllegalArgumentException</code> ("you passed me a bad argument"). It is a{" "}
+            <code>RuntimeException</code>, which is an <code>Exception</code>, which is a <code>Throwable</code>. A{" "}
+            <code>catch</code> for a parent type also catches every child type. That is why catch order matters.
           </>
         }
       >
@@ -922,11 +1362,11 @@ function ExceptionsBody() {
             you catch or declare them
           </T>
           <Box x={480} y={175} w={200} h={38} tone="green" title="RuntimeException" />
-          <Box x={480} y={245} w={200} h={38} tone="green" title="ArithmeticException" line="8,24" />
+          <Box x={470} y={245} w={222} h={38} tone="green" title="IllegalArgumentException" line="8,24" />
           <Arrow from={[580, 175]} to={[560, 130]} head="tri" />
           <Arrow from={[580, 245]} to={[580, 215]} head="tri" />
           <T x={580} y={300} kind="sm">
-            NullPointer, ClassCast…
+            Arithmetic, NullPointer…
           </T>
           <T x={580} y={318} kind="s">
             UNCHECKED
@@ -948,7 +1388,7 @@ function ExceptionsBody() {
           [
             <code key="e">throw</code>,
             <span key="f">
-              Actually raise one: <code>throw new ArithmeticException("…")</code>
+              Actually raise one: <code>throw new IllegalArgumentException("…")</code>
             </span>,
           ],
           [<code key="g">throws</code>, 'In a method signature: "callers must deal with this"'],
@@ -965,16 +1405,16 @@ function ExceptionsBody() {
         <Step line="21" caption={<>Back in <code>main</code>, the returned 5 is printed. So <code>finally</code> output comes <em>before</em> the value it delayed.</>}>
           <Stack out={2} />
         </Step>
-        <Step line="8,22" caption={<><code>split(3, 0)</code>: <code>people == 0</code>, so it throws a new <code>ArithmeticException</code>. Line 9 never runs.</>}>
-          <Stack top="split(3, 0)" ex="ArithmeticException" at="top" out={2} />
+        <Step line="8,22" caption={<><code>split(3, 0)</code>: 0 people makes no sense, so it throws a new <code>IllegalArgumentException</code>. Line 9 never runs.</>}>
+          <Stack top="split(3, 0)" ex="IllegalArgumentException" at="top" out={2} />
         </Step>
         <Step line="10-11" caption={<><code>split</code> has no <code>catch</code>, but it has a <code>finally</code>. It runs on the way out, then the frame is popped with the exception still flying.</>}>
-          <Stack top="split(3, 0)" ex="ArithmeticException" at="top" out={3} />
+          <Stack top="split(3, 0)" ex="IllegalArgumentException" at="top" out={3} />
         </Step>
         <Step line="22-23" caption={<>The exception lands in <code>main</code> at line 22. The rest of the <code>try</code> is skipped: "never printed" is never printed.</>}>
-          <Stack ex="ArithmeticException" at="main" out={3} />
+          <Stack ex="IllegalArgumentException" at="main" out={3} />
         </Step>
-        <Step line="24-25" caption={<>Catch blocks are tried top to bottom. <code>ArithmeticException</code> matches the first one, so the second is skipped.</>}>
+        <Step line="24-25" caption={<>Catch blocks are tried top to bottom. <code>IllegalArgumentException</code> matches the first one, so the second is skipped.</>}>
           <Stack out={4} />
         </Step>
         <Step line="28-29" caption={<>The <code>finally</code> runs after the catch. It would have run even if nothing had been thrown.</>}>
@@ -1020,7 +1460,7 @@ function ExceptionsBody() {
         </Side>
         <Side kind="good" title="Specific first, general last">
           <p>
-            As on <L line="24-27" />: <code>ArithmeticException</code> gets its own handler, and{" "}
+            As on <L line="24-27" />: <code>IllegalArgumentException</code> gets its own handler, and{" "}
             <code>Exception</code> catches whatever is left.
           </p>
         </Side>
@@ -1044,27 +1484,243 @@ function ExceptionsBody() {
           <code>split(10, 2)</code> above. See <a href="#/oop-java/traps">Interview traps</a> #32, "Does finally run after return?".
         </p>
       </Callout>
+      <Deep title="Worse: return inside finally (optional)">
+        <p>
+          If <code>finally</code> itself returns, its value <em>replaces</em> the try's return. It would also silently throw
+          away an exception from the try. <code>javac -Xlint</code> warns:{" "}
+          <code>finally clause cannot complete normally</code>. Never return from <code>finally</code>.
+        </p>
+        <Code id="fin-ret2" code={FIN_RET_CODE} hl="4,6" output="2" />
+      </Deep>
+
       <Callout kind="trap" title="Trap · overriding and checked exceptions">
         <p>
-          An overriding method can't add new or broader <em>checked</em> exceptions. Callers that use the parent type only
-          prepared for the parent's list.
+          An overriding method can't throw new or broader <em>checked</em> exceptions. Code that calls{" "}
+          <code>read()</code> through a <code>Reader</code> reference only prepared for <code>FileNotFoundException</code>; a
+          surprise <code>IOException</code> would slip past it. Narrower or fewer is fine.
         </p>
+        <Code
+          id="override"
+          code={OVERRIDE_CODE}
+          hl="4,7"
+          outputKind="compile"
+          output={`Main.java:7: error: read() in NetReader cannot override read() in Reader
+    @Override void read() throws IOException { }    // broader than FileNotFoundException
+                   ^
+  overridden method does not throw IOException`}
+        />
       </Callout>
 
+      <h2>Multi-catch: one handler for several types</h2>
+      <p>
+        When two unrelated exceptions need the same handling, list them with <code>|</code> in one <code>catch</code>. Here a
+        seat number can be "abc" (not a number) or 7 (no such seat).
+      </p>
+      <Code
+        id="multi"
+        code={MULTI_CODE}
+        hl="7"
+        output={`seat 1 booked
+bad seat 'abc': NumberFormatException
+bad seat '7': ArrayIndexOutOfBoundsException`}
+      />
+      <p>
+        <L code="multi" line={7} /> catches both. The types in a multi-catch can't be parent and child of each other: that
+        would be the same as catching only the parent.
+      </p>
+
+      <h2>Checked or unchecked: a guideline, not a law</h2>
+      <Table
+        head={["", "Checked", "Unchecked"]}
+        rows={[
+          ["Which classes", <><code>Exception</code> but not <code>RuntimeException</code></>, <><code>RuntimeException</code> and its children</>],
+          ["Compiler", "Forces catch or declare", "Leaves it to you"],
+          ["Usual use", "Problems a caller can reasonably handle: a taken name, a missing file", "Bugs and bad arguments: 0 people, a null, a bad index"],
+          ["Upside", <>Visible in the signature; callers can't forget it</>, "Signatures stay clean"],
+          ["Downside", <>Clutters every method on the way up; awkward inside lambdas (a <code>Function</code> can't throw one)</>, "Easy to forget to handle"],
+        ]}
+      />
+      <p>
+        The old rule "checked = recoverable" is a guideline. Many modern libraries throw only unchecked exceptions and document
+        them instead. Pick checked when most callers really can do something useful about it.
+      </p>
+
+      <h2>Exceptions in real code</h2>
+      <p>
+        Three habits that interviewers look for. The <code>Ledger</code> below fails to write, and then fails to close too.
+        It uses try-with-resources (from{" "}
+        <a href="#/oop-java/wrappers-final">Wrappers, final &amp; GC</a>): <code>close()</code> runs automatically at the end
+        of the <code>try</code>.
+      </p>
       <Points>
         <li>
-          <strong>Checked</strong> (<code>Exception</code> but not <code>RuntimeException</code>): recoverable conditions
-          such as a missing file or a taken name. You must catch them or declare them with <code>throws</code>.
+          <strong>Chain the cause.</strong> When you turn one exception into another, pass the original in:{" "}
+          <code>new X(message, e)</code>. Then <code>getCause()</code> still shows what really went wrong.
         </li>
         <li>
-          <strong>Unchecked</strong> (<code>RuntimeException</code> and its children): usually programming bugs, like
-          splitting between zero people. Catching them is optional; fixing the bug is better.
+          <strong>Never swallow.</strong> An empty <code>{"catch { }"}</code> hides the failure; the program carries on with bad
+          data. At least log it, or rethrow.
         </li>
         <li>
-          Modern additions worth knowing: multi-catch <code>catch (IOException | SQLException e)</code>, and
-          try-with-resources (Lesson 4 of OOP 1).
+          <strong>Custom unchecked exceptions</strong> extend <code>RuntimeException</code>. They give a failure a clear name
+          without forcing every caller to declare it.
         </li>
       </Points>
+      <Figure caption={<>One failure, with its full story attached: the wrapper, the cause inside it, and the close failure stored as "suppressed".</>}>
+        <Svg w={660} h={150} label="An exception chain with a cause and a suppressed exception">
+          <Box x={20} y={40} w={200} h={64} tone="green" label="UNCHECKED" title="MemberStoreException" sub={["could not save Rahul"]} code="real" line="3-5,17" />
+          <Arrow from={[222, 72]} to={[258, 72]} label="getCause()" labelAt={[240, 60]} />
+          <Box x={260} y={40} w={180} h={64} tone="amber" label="CAUSE" title="IOException" sub={["disk full"]} code="real" line={8} />
+          <Arrow from={[442, 72]} to={[478, 72]} label="getSuppressed()" labelAt={[460, 128]} />
+          <Box x={480} y={40} w={170} h={64} tone="plain" label="SUPPRESSED" title="IOException" sub={["close failed"]} code="real" line={9} />
+        </Svg>
+      </Figure>
+      <Code
+        id="real"
+        code={REAL_CODE}
+        hl="3,17"
+        output={`could not save Rahul
+cause: disk full
+suppressed: close failed`}
+      />
+      <p>
+        <L code="real" line={3} /> is a custom unchecked exception, so <code>save</code> needs no <code>throws</code>.{" "}
+        <L code="real" line={17} /> wraps the <code>IOException</code> and keeps it as the cause, which{" "}
+        <L code="real" line={26} /> prints.
+      </p>
+      <Compare>
+        <Side kind="bad" title="Swallowed: nobody ever knows">
+          <Code id="swallow" code={`try {\n    ledger.write(name);\n} catch (IOException e) {\n}`} hl="3-4" />
+        </Side>
+        <Side kind="good" title="Wrapped, with the cause kept">
+          <Code id="wrap" code={`} catch (IOException e) {\n    throw new MemberStoreException("could not save " + name, e);\n}`} hl="2" />
+        </Side>
+      </Compare>
+      <Deep title="Suppressed exceptions in try-with-resources (optional)">
+        <p>
+          The write failed first ("disk full"). Then try-with-resources called <code>close()</code>, which also failed ("close
+          failed"). Java can throw only one exception, so it throws the first and attaches the second to it as{" "}
+          <em>suppressed</em>.
+        </p>
+        <p>
+          <L code="real" line="27-28" /> read it back with <code>getSuppressed()</code>. With an old-style{" "}
+          <code>{"finally { close(); }"}</code>, the close failure would have <em>replaced</em> "disk full", and you would debug
+          the wrong problem.
+        </p>
+      </Deep>
+
+      <h2>final vs finally vs finalize</h2>
+      <p>Three similar words, three unrelated things. Freshers get asked this almost every time.</p>
+      <Table
+        head={["", "What it is", "Used for"]}
+        rows={[
+          [<code key="a">final</code>, "A keyword on variables, methods and classes", "Can't reassign / can't override / can't extend"],
+          [<code key="b">finally</code>, <>A block after <code>try</code></>, "Clean-up code that runs whether or not an exception was thrown"],
+          [<code key="c">finalize()</code>, <>A method of <code>Object</code></>, <>Once called by the garbage collector before freeing an object. Deprecated since Java 9 and marked for removal; use try-with-resources instead</>],
+        ]}
+      />
+
+      <Exercise
+        title="Write it"
+        hint={<>Extend <code>Exception</code> (not <code>RuntimeException</code>) so the compiler forces callers to deal with it.</>}
+        solution={
+          <Code
+            id="ex-bank"
+            code={`class InsufficientFundsException extends Exception {
+    InsufficientFundsException(String message) { super(message); }
+}
+public class Main {
+    static int withdraw(int balance, int amount) throws InsufficientFundsException {
+        if (amount > balance)
+            throw new InsufficientFundsException("need " + amount + ", have " + balance);
+        return balance - amount;
+    }
+    public static void main(String[] args) {
+        try {
+            int left = withdraw(500, 200);
+            System.out.println("left " + left);
+            withdraw(left, 400);
+        } catch (InsufficientFundsException e) {
+            System.out.println("declined: " + e.getMessage());
+        }
+    }
+}`}
+            output={`left 300
+declined: need 400, have 300`}
+          />
+        }
+      >
+        Write a checked <code>InsufficientFundsException</code> and a method <code>withdraw(balance, amount)</code> that throws
+        it when the amount is too big. In <code>main</code>, withdraw 200 from 500, then 400 from what is left, and print the
+        message when it fails.
+      </Exercise>
+      <Exercise
+        title="Write it"
+        hint={<>Catch <code>NumberFormatException</code> and throw a new exception with the old one as its second argument.</>}
+        solution={
+          <Code
+            id="ex-age"
+            code={`public class Main {
+    static int parseAge(String text) {
+        try {
+            int age = Integer.parseInt(text);
+            if (age < 0) throw new IllegalArgumentException("age can't be negative: " + age);
+            return age;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("not a number: " + text, e);   // keep the cause
+        }
+    }
+    public static void main(String[] args) {
+        System.out.println(parseAge("19"));
+        try {
+            parseAge("nineteen");
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage() + " | cause: " + e.getCause().getClass().getSimpleName());
+        }
+    }
+}`}
+            output={`19
+not a number: nineteen | cause: NumberFormatException`}
+          />
+        }
+      >
+        Write <code>parseAge(String text)</code> that returns the age, or throws <code>IllegalArgumentException</code> for a
+        negative number or for text that isn't a number. In the second case, chain the original{" "}
+        <code>NumberFormatException</code> as the cause.
+      </Exercise>
+      <Exercise
+        title="Write it"
+        hint={<>Implement <code>AutoCloseable</code> and put the object in the brackets after <code>try</code>.</>}
+        solution={
+          <>
+            <Code
+              id="ex-door"
+              code={`class Door implements AutoCloseable {
+    Door() { System.out.println("door opened"); }
+    void walkThrough() { throw new IllegalStateException("tripped on the mat"); }
+    @Override public void close() { System.out.println("door closed"); }
+}
+public class Main {
+    public static void main(String[] args) {
+        try (Door d = new Door()) {
+            d.walkThrough();
+        } catch (IllegalStateException e) {
+            System.out.println("caught: " + e.getMessage());
+        }
+    }
+}`}
+              output={`door opened
+door closed
+caught: tripped on the mat`}
+            />
+            <p>The door is closed before the catch runs: try-with-resources closes the resource first.</p>
+          </>
+        }
+      >
+        Write a <code>Door</code> that prints "door opened" when created and "door closed" in <code>close()</code>. Its{" "}
+        <code>walkThrough()</code> throws an <code>IllegalStateException</code>. Use try-with-resources so the door always
+        closes, and predict the order of the three lines.
+      </Exercise>
 
       <Recap
         items={[
@@ -1073,7 +1729,9 @@ function ExceptionsBody() {
           <>
             <code>finally</code> always runs: normal end, <code>return</code>, or exception passing through.
           </>,
-          <>Checked = catch or declare. Unchecked = a bug to fix. Catch specific types before general ones.</>,
+          <>Checked = catch or declare; unchecked = usually a bug or bad argument. It's a guideline with trade-offs, not a law.</>,
+          <>Catch specific types before general ones; use multi-catch for shared handling. Never return from <code>finally</code>.</>,
+          <>In real code: chain the cause, never swallow, prefer clear custom unchecked exceptions.</>,
         ]}
       />
     </>
@@ -1096,19 +1754,27 @@ class Human implements Cloneable {             // marker interface: allows clone
         this.inventory = new int[]{3, 4, 5};
     }
 
-    Human shallowCopy() throws CloneNotSupportedException {
-        return (Human) super.clone();          // copies the fields as they are
+    Human shallowCopy() {
+        try {
+            return (Human) super.clone();      // copies the fields as they are
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);       // can't happen: Human is Cloneable
+        }
     }
 
-    @Override public Human clone() throws CloneNotSupportedException {
-        Human twin = (Human) super.clone();
-        twin.inventory = inventory.clone();    // deep: give the twin its own array
-        return twin;
+    @Override public Human clone() {           // public, and no throws clause
+        try {
+            Human twin = (Human) super.clone();
+            twin.inventory = inventory.clone(); // deep: give the twin its own array
+            return twin;
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);       // can't happen: Human is Cloneable
+        }
     }
 }
 
 public class Main {
-    public static void main(String[] args) throws CloneNotSupportedException {
+    public static void main(String[] args) {
         Human kunal = new Human(34, "Kunal");
 
         Human shallow = kunal.shallowCopy();
@@ -1216,9 +1882,9 @@ function CloningBody() {
           <T x={150} y={20} kind="lab">
             SHALLOW · super.clone()
           </T>
-          <Box x={20} y={34} w={110} h={56} tone="blue" title="kunal" sub={["inventory ●"]} line={26} />
-          <Box x={170} y={34} w={110} h={56} tone="amber" title="shallow" sub={["inventory ●"]} line="14,28" />
-          <Box x={85} y={150} w={130} h={44} tone="red" title="[100, 4, 5]" line={29} />
+          <Box x={20} y={34} w={110} h={56} tone="blue" title="kunal" sub={["inventory ●"]} line={34} />
+          <Box x={170} y={34} w={110} h={56} tone="amber" title="shallow" sub={["inventory ●"]} line="15,36" />
+          <Box x={85} y={150} w={130} h={44} tone="red" title="[100, 4, 5]" line={37} />
           <Arrow from={[100, 90]} to={[140, 148]} tone="accent" head="accent" />
           <Arrow from={[200, 90]} to={[160, 148]} tone="accent" head="accent" />
           <T x={150} y={216}>
@@ -1227,10 +1893,10 @@ function CloningBody() {
           <T x={485} y={20} kind="lab">
             DEEP · copy the inner objects too
           </T>
-          <Box x={350} y={34} w={110} h={56} tone="blue" title="kunal" sub={["inventory ●"]} line={26} />
-          <Box x={510} y={34} w={110} h={56} tone="green" title="deep" sub={["inventory ●"]} line="18-19,33" />
-          <Box x={340} y={150} w={130} h={44} tone="green" title="[3, 4, 5]" line={32} />
-          <Box x={500} y={150} w={130} h={44} tone="green" title="[100, 4, 5]" line={34} />
+          <Box x={350} y={34} w={110} h={56} tone="blue" title="kunal" sub={["inventory ●"]} line={34} />
+          <Box x={510} y={34} w={110} h={56} tone="green" title="deep" sub={["inventory ●"]} line="23-24,41" />
+          <Box x={340} y={150} w={130} h={44} tone="green" title="[3, 4, 5]" line={40} />
+          <Box x={500} y={150} w={130} h={44} tone="green" title="[100, 4, 5]" line={42} />
           <Arrow from={[405, 90]} to={[405, 148]} tone="accent" head="accent" />
           <Arrow from={[565, 90]} to={[565, 148]} tone="accent" head="accent" />
           <T x={485} y={216}>
@@ -1240,29 +1906,29 @@ function CloningBody() {
       </Figure>
 
       <h2>Change the copy, check the original</h2>
-      <Stepper after={<Code code={CLONE_CODE} hl="14,19" output={`after shallow: [100, 4, 5]\nafter deep:    [3, 4, 5]\nKunal true`} />}>
-        <Step line="8-10,26" caption={<><code>new Human(34, "Kunal")</code> runs the constructor, which creates the inventory array <code>[3, 4, 5]</code>.</>}>
+      <Stepper after={<Code code={CLONE_CODE} hl="15,21,24,27" output={`after shallow: [100, 4, 5]\nafter deep:    [3, 4, 5]\nKunal true`} />}>
+        <Step line="8-10,34" caption={<><code>new Human(34, "Kunal")</code> runs the constructor, which creates the inventory array <code>[3, 4, 5]</code>.</>}>
           <Heap kArr="[3, 4, 5]" />
         </Step>
-        <Step line="13-14,28" caption={<><code>super.clone()</code> makes a new object and copies each field as it is. <code>inventory</code> holds a reference, so the copy gets the same reference: one array, two owners.</>}>
+        <Step line="13-15,36" caption={<><code>super.clone()</code> makes a new object and copies each field as it is. <code>inventory</code> holds a reference, so the copy gets the same reference: one array, two owners.</>}>
           <Heap kArr="[3, 4, 5]" shallow="on" />
         </Step>
-        <Step line="29" caption={<><code>shallow.inventory[0] = 100</code> follows shallow's reference and writes into the shared array.</>}>
+        <Step line="37" caption={<><code>shallow.inventory[0] = 100</code> follows shallow's reference and writes into the shared array.</>}>
           <Heap kArr="[100, 4, 5]" shallow="on" hot="k" />
         </Step>
-        <Step line="30" caption={<>Printing <code>kunal.inventory</code> shows 100. We only touched the copy, but the original changed.</>}>
+        <Step line="38" caption={<>Printing <code>kunal.inventory</code> shows 100. We only touched the copy, but the original changed.</>}>
           <Heap kArr="[100, 4, 5]" shallow="on" hot="k" printed="after shallow: [100, 4, 5]" />
         </Step>
-        <Step line="32" caption={<>Reset the shared array to 3. (The shallow copy still points at it; we're done with it.)</>}>
+        <Step line="40" caption={<>Reset the shared array to 3. (The shallow copy still points at it; we're done with it.)</>}>
           <Heap kArr="[3, 4, 5]" shallow="faded" />
         </Step>
-        <Step line="17-20,33" caption={<><code>kunal.clone()</code> starts with the same <code>super.clone()</code>, then line 19 replaces the twin's reference with <code>inventory.clone()</code>: a brand-new array.</>}>
+        <Step line="21-25,41" caption={<><code>kunal.clone()</code> starts with the same <code>super.clone()</code>, then line 24 replaces the twin's reference with <code>inventory.clone()</code>: a brand-new array.</>}>
           <Heap kArr="[3, 4, 5]" shallow="faded" deepArr="[3, 4, 5]" />
         </Step>
-        <Step line="34" caption={<><code>deep.inventory[0] = 100</code> writes into deep's own array. Kunal's is untouched.</>}>
+        <Step line="42" caption={<><code>deep.inventory[0] = 100</code> writes into deep's own array. Kunal's is untouched.</>}>
           <Heap kArr="[3, 4, 5]" shallow="faded" deepArr="[100, 4, 5]" hot="d" />
         </Step>
-        <Step line="35-36" caption={<>Kunal still has <code>[3, 4, 5]</code>. <code>deep.name</code> is "Kunal" (the String is shared, safely), and <code>deep != kunal</code> because they are different objects.</>}>
+        <Step line="43-44" caption={<>Kunal still has <code>[3, 4, 5]</code>. <code>deep.name</code> is "Kunal" (the String is shared, safely), and <code>deep != kunal</code> because they are different objects.</>}>
           <Heap kArr="[3, 4, 5]" shallow="faded" deepArr="[100, 4, 5]" printed="after deep:    [3, 4, 5] · Kunal true" />
         </Step>
       </Stepper>
@@ -1274,8 +1940,10 @@ function CloningBody() {
           <code>Cloneable</code> has no methods: it's a <em>marker interface</em>.
         </li>
         <li>
-          <code>CloneNotSupportedException</code> is checked, so every caller must handle or declare it, as{" "}
-          <L line={25} /> does.
+          <code>super.clone()</code> declares the checked <code>CloneNotSupportedException</code>. Since <code>Human</code>{" "}
+          implements <code>Cloneable</code>, it can never actually happen. So the public <code>clone()</code> on{" "}
+          <L line="21-29" /> drops the <code>throws</code> clause, catches it, and throws <code>AssertionError</code> ("this
+          should be impossible"). Callers don't have to handle an exception that can't occur (<em>Effective Java</em>, item 13).
         </li>
         <li>
           <code>clone()</code> creates the object <strong>without calling any constructor</strong>, so validation you put
@@ -1296,7 +1964,8 @@ function CloningBody() {
         <Side kind="plain" title="Interview answer · clone()">
           <p>
             <code>implements Cloneable</code>, override <code>clone()</code>, call <code>super.clone()</code>, cast, then
-            deep-copy each mutable field by hand (<L line={19} />). Checked exception included.
+            deep-copy each mutable field by hand (<L line={24} />), and turn the impossible checked exception into an{" "}
+            <code>AssertionError</code> (<L line="26-28" />).
           </p>
         </Side>
         <Side kind="good" title="Real code · copy constructor">
@@ -1308,12 +1977,76 @@ function CloningBody() {
         </Side>
       </Compare>
 
+      <Exercise
+        title="Write it"
+        hint={<>Strings are immutable, so share the name. The list is mutable, so make a new one.</>}
+        solution={<Code id="ex-team" code={`import java.util.*;
+
+class Team {
+    final String name;
+    final List<String> players;
+    Team(String name, List<String> players) { this.name = name; this.players = new ArrayList<>(players); }
+    Team(Team other) {                                   // copy constructor
+        this.name = other.name;                          // String: immutable, safe to share
+        this.players = new ArrayList<>(other.players);   // new list, same (immutable) Strings
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Team india = new Team("India", List.of("Rohit", "Virat"));
+        Team copy = new Team(india);
+        copy.players.add("Bumrah");
+        System.out.println(india.players + " " + copy.players);
+    }
+}`} output="[Rohit, Virat] [Rohit, Virat, Bumrah]" />}
+      >
+        Write a <code>Team</code> with a <code>name</code> and a <code>{"List<String>"}</code> of players, plus a copy
+        constructor. Copy India's team, add a player to the copy, and show the original list didn't change.
+      </Exercise>
+      <Exercise
+        title="Write it"
+        hint={<>Same shape as <code>Human.clone()</code>: <code>super.clone()</code>, cast, replace the list, catch, throw{" "}
+          <code>AssertionError</code>.</>}
+        solution={<Code id="ex-playlist" code={`import java.util.*;
+
+class Playlist implements Cloneable {
+    String title;
+    ArrayList<String> songs = new ArrayList<>();
+
+    Playlist(String title) { this.title = title; }
+
+    @Override public Playlist clone() {
+        try {
+            Playlist copy = (Playlist) super.clone();
+            copy.songs = new ArrayList<>(songs);         // deep: its own list
+            return copy;
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Playlist road = new Playlist("Road trip");
+        road.songs.add("Kun Faya Kun");
+        Playlist mine = road.clone();
+        mine.songs.add("Tum Hi Ho");
+        System.out.println(road.songs + " " + mine.songs);
+    }
+}`} output="[Kun Faya Kun] [Kun Faya Kun, Tum Hi Ho]" />}
+      >
+        Write <code>Playlist implements Cloneable</code> with a title and an <code>{"ArrayList<String>"}</code> of songs.
+        Override a public <code>clone()</code> with no <code>throws</code> clause that deep-copies the list. Clone a playlist,
+        add a song to the clone, and print both lists.
+      </Exercise>
+
       <Recap
         items={[
           <>A shallow copy copies references, so inner mutable objects are shared between original and copy.</>,
           <>A deep copy also copies those inner objects. Change the copy and the original stays the same.</>,
           <>
-            <code>super.clone()</code> needs <code>Cloneable</code>, skips constructors, and throws a checked exception.
+            <code>super.clone()</code> needs <code>Cloneable</code> and skips constructors. A public <code>clone()</code> catches
+            the impossible <code>CloneNotSupportedException</code> and throws <code>AssertionError</code>.
           </>,
           <>Prefer a copy constructor in real code. Immutable fields like Strings can safely be shared.</>,
         ]}
@@ -1353,14 +2086,9 @@ export const GENERICS: Lesson[] = [
       </>
     ),
     meta: (
-      <>
-        <span>
-          <b>Also in:</b> Notion "Interfaces — Deep Dive" (functional interfaces)
-        </span>
-        <span>
-          <b>Level:</b> Intermediate
-        </span>
-      </>
+      <span>
+        <b>Level:</b> Intermediate
+      </span>
     ),
     Body: ComparingBody,
   },
@@ -1391,14 +2119,9 @@ export const GENERICS: Lesson[] = [
       </>
     ),
     meta: (
-      <>
-        <span>
-          <b>Also in:</b> GFG Q29
-        </span>
-        <span>
-          <b>Level:</b> Intermediate → Advanced
-        </span>
-      </>
+      <span>
+        <b>Level:</b> Intermediate → Advanced
+      </span>
     ),
     Body: CloningBody,
   },

@@ -5,10 +5,14 @@ import {
   Callout,
   Code,
   Compare,
+  Deep,
+  Exercise,
   Figure,
   Hot,
   L,
+  Later,
   Points,
+  QA,
   Recap,
   Scenario,
   Side,
@@ -272,7 +276,7 @@ function WhyClassesBody() {
         caption={
           <>
             Left: the three lists are linked only by position. Right: one <code>Student</code> object holds all of one
-            student's data. Slot 1 of the drawer is still empty, which is why it prints <code>null</code>.
+            student's data. Slot 1 of the drawer is still empty: no card has been put in it yet.
           </>
         }
       >
@@ -313,19 +317,19 @@ function WhyClassesBody() {
         output={`Rahul scored 91.0
 [null, null]
 Kunal scored 88.5`}
+        note={<>Line 19 prints <code>[null, null]</code> because the drawer has two slots and no cards in them yet.</>}
       />
 
       <p>
         <L line="3-7" /> invents a new type: from now on <code>Student</code> is a type just like <code>int</code>.{" "}
         <L line="12-14" /> is the old way, three arrays that only agree by position. <L line={18} /> makes the drawer: two
-        slots, no students yet, so <L line={19} /> prints <code>[null, null]</code>. <L line={21} /> creates the first real
+        slots, no students yet. <L line={21} /> creates the first real
         object and <L line="22-24" /> fills it in.
       </p>
 
       <Callout kind="trap" title="Trap">
         <p>
-          <code>new Student[2]</code> creates an array of two empty <em>references</em>, not two students. That's why it prints{" "}
-          <code>[null, null]</code>. Calling <code>students[1].name</code> before assigning{" "}
+          <code>new Student[2]</code> creates an array of two empty <em>references</em>, not two students. Calling <code>students[1].name</code> before assigning{" "}
           <code>students[1] = new Student()</code> throws a <code>NullPointerException</code>.
         </p>
       </Callout>
@@ -413,6 +417,74 @@ false`}
           <a href="#/oop-java/objects-memory">next lesson</a> draws this.
         </p>
       </Callout>
+
+      <h2>Practice</h2>
+      <Exercise
+        hint={<>Copy the shape of <code>Student</code>: three fields, then <code>new Book[2]</code> and one <code>new Book()</code> per slot.</>}
+        solution={
+          <Code
+            id="ex-book"
+            code={`class Book {
+    String title;
+    String author;
+    double price;
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Book[] shelf = new Book[2];
+        shelf[0] = new Book();
+        shelf[0].title = "Wings of Fire"; shelf[0].author = "A. P. J. Abdul Kalam"; shelf[0].price = 299;
+        shelf[1] = new Book();
+        shelf[1].title = "Godaan"; shelf[1].author = "Premchand"; shelf[1].price = 199;
+        for (Book b : shelf) {
+            System.out.println(b.title + " by " + b.author + ", Rs " + b.price);
+        }
+    }
+}`}
+            output={`Wings of Fire by A. P. J. Abdul Kalam, Rs 299.0
+Godaan by Premchand, Rs 199.0`}
+          />
+        }
+      >
+        <p>
+          The college library keeps a title, an author and a price for each book. Write a <code>Book</code> class, put two books
+          in a <code>Book[] shelf</code>, and print each one as <code>Godaan by Premchand, Rs 199.0</code>.
+        </p>
+      </Exercise>
+      <Exercise
+        hint={<>An empty slot holds <code>null</code>. Check for it before you use the dot.</>}
+        solution={
+          <Code
+            id="ex-shelf"
+            code={`class Book { String title; }
+
+public class Main {
+    public static void main(String[] args) {
+        Book[] shelf = new Book[3];
+        shelf[0] = new Book();
+        shelf[0].title = "Godaan";
+        for (int i = 0; i < shelf.length; i++) {
+            if (shelf[i] == null) {
+                System.out.println("slot " + i + ": empty");
+            } else {
+                System.out.println("slot " + i + ": " + shelf[i].title);
+            }
+        }
+    }
+}`}
+            output={`slot 0: Godaan
+slot 1: empty
+slot 2: empty`}
+          />
+        }
+      >
+        <p>
+          Make a <code>Book[] shelf = new Book[3]</code> and fill only slot 0. Print every slot's title without crashing: an empty
+          slot should print <code>empty</code>. (Printing <code>shelf[1].title</code> directly would throw a{" "}
+          <code>NullPointerException</code>.)
+        </p>
+      </Exercise>
 
       <Recap
         items={[
@@ -550,13 +622,18 @@ Kunal
 Rahul is studying
 true
 false`}
+        note={
+          <>
+            Line 13 prints the defaults, except <code>marks</code>, which the initialiser on line 4 already set. Line 24 is{" "}
+            <code>true</code> because <code>==</code> on references asks "same object?". Line 25 makes two separate objects, so
+            it is <code>false</code>.
+          </>
+        }
       />
 
       <p>
-        <L line={13} /> prints the defaults, except <code>marks</code>, which the initialiser on <L line={4} /> already set.{" "}
         <L line={15} /> copies the <em>reference</em>, so <L line={16} /> and <L line={17} /> talk to the same object.{" "}
-        <L line={24} /> is <code>true</code> because <code>==</code> on references asks "same object?". <L line={25} /> makes
-        two separate objects, so it is <code>false</code>.
+        <code>==</code> on references (<L line={24} />, <L line={25} />) asks "is it the same object?", not "same values?".
       </p>
 
       <h2>Memory, one line at a time</h2>
@@ -570,7 +647,7 @@ false`}
         <Step line={15} caption={<><code>two = one</code> copies the arrow, not the object. Two tags, one record.</>}>
           <Mem code="steps" frames={[{ title: "main()", slots: [{ name: "count", val: "5", tone: "green" }, { name: "one", to: 0 }, { name: "two", to: 0, tone: "blue" }] }]} heap={[{ title: "Student", fields: ["rno = 0", "name = null", "marks = 90.0"] }]} meta={META_STUDENT} />
         </Step>
-        <Step line="16-17" caption={<>Writing through <code>one</code> changes the only object there is, so reading through <code>two</code> prints <code>Kunal</code>.</>}>
+        <Step line="16-17" caption={<>Writing through <code>one</code> changes the only object there is, so reading through <code>two</code> sees the change.</>}>
           <Mem code="steps" frames={[{ title: "main()", slots: [{ name: "count", val: "5", tone: "green" }, { name: "one", to: 0 }, { name: "two", to: 0 }] }]} heap={[{ title: "Student", fields: ["rno = 0", 'name = "Kunal"', "marks = 90.0"], tone: "amber" }]} meta={META_STUDENT} />
         </Step>
         <Step line="19-21" caption={<>A second <code>new</code> makes a second, independent object. The class is <em>not</em> loaded again.</>}>
@@ -621,13 +698,81 @@ public class Main {
         </li>
       </Points>
 
-      <Callout kind="modern" title="Common simplification">
+      <Callout kind="modern" title="Where exactly do fields live?">
         <p>
           "Objects on the heap, references on the stack" is true for <em>local variables</em>. A reference stored in a field or
           array element lives on the heap, inside that object or array. Primitive fields are on the heap too, which is why{" "}
           <code>rno = 15</code> is drawn inside Rahul's object above. Only locals live in the stack frame.
         </p>
       </Callout>
+
+      <h2>Interview questions</h2>
+      <QA level="basic" q="In how many ways can you create an object in Java?">
+        <p>
+          Four, and interviewers only want the names: <code>new</code> (what you use every day), <strong>reflection</strong>{" "}
+          (creating an object from a class name at run time), <strong>cloning</strong> (copying an existing object with{" "}
+          <code>clone()</code>, see <a href="#/oop-java/cloning">Cloning</a>) and <strong>deserialization</strong> (rebuilding an
+          object from bytes saved to a file or sent over a network). Only <code>new</code> matters for this course.
+        </p>
+      </QA>
+      <QA level="basic" q={<>What does <code>Student b = a;</code> copy?</>}>
+        <p>
+          Only the reference. After it, <code>a</code> and <code>b</code> point at one object, so a change through either is seen
+          through both, and <code>a == b</code> is <code>true</code>.
+        </p>
+      </QA>
+
+      <h2>Practice</h2>
+      <Exercise
+        hint={<>Make one object, copy the variable, change a field through the copy, then print through the original.</>}
+        solution={
+          <Code
+            id="ex-alias"
+            code={`class Student { String name; float marks; }
+
+public class Main {
+    public static void main(String[] args) {
+        Student a = new Student();
+        Student b = a;            // copy the reference
+        b.marks = 50;             // change the object through b
+        System.out.println(a.marks);
+        System.out.println(a == b);
+        Student c = new Student();
+        c.marks = 50;
+        System.out.println(a == c);
+    }
+}`}
+            output={`50.0
+true
+false`}
+          />
+        }
+      >
+        <p>
+          Write a short program that <em>proves</em> <code>b = a</code> copies the reference and not the object. Then make a third
+          student <code>c</code> with the same marks and show that <code>a == c</code> is <code>false</code>.
+        </p>
+      </Exercise>
+      <Exercise
+        title="Draw it"
+        hint="Draw one box per new, and one arrow per variable. Move the arrow when a variable is reassigned."
+        solution={
+          <p>
+            Two objects are created, one per <code>new</code>. After <code>y = x;</code> both arrows in <code>main</code>'s frame
+            point at the first object. The second object has no arrow left, so nothing can reach it again; Java frees such objects
+            for you (see <a href="#/oop-java/wrappers-final">Wrappers, final & GC</a>). The{" "}
+            <code>Student</code> class sits once in Metaspace, whatever the number of objects.
+          </p>
+        }
+      >
+        <p>
+          On paper, draw the stack, heap and Metaspace after this code runs. How many objects exist, and which one can no longer be
+          reached?
+        </p>
+        <Code id="ex-draw" code={`Student x = new Student();
+Student y = new Student();
+y = x;`} />
+      </Exercise>
 
       <Recap
         items={[
@@ -720,8 +865,9 @@ function ConstructorsBody() {
           can be <code>private</code> (used by <a href="#/oop-java/singleton">Singleton</a>).
         </li>
         <li>
-          <code>this(...)</code> calls another constructor of the same class. It must be the first statement, so it can't be
-          combined with <code>super(...)</code>.
+          <code>this(...)</code> calls another constructor of the same class. The classic rule: it must be the first statement,
+          so it can't be combined with <code>super(...)</code> (the parent's constructor, met in{" "}
+          <a href="#/oop-java/super-order">super & init order</a>).
         </li>
       </Points>
 
@@ -852,19 +998,132 @@ public class Main {
           object.
         </p>
       </Callout>
-      <Callout kind="modern" title="Common simplification">
+      <Callout kind="modern" title="Modern Java">
         <p>
-          <code>this(...)</code> is often described as working "like" <code>new Student(...)</code>. Treat that as an analogy:{" "}
-          <code>this(...)</code> runs the other constructor on the <em>same</em> object, and only one object is created, as the
+          "<code>this(...)</code> must be the first statement" holds up to Java 24. Java 25's flexible constructor bodies (JEP
+          513) allow statements before <code>this(...)</code> or <code>super(...)</code>, such as checking an argument, as long
+          as they don't use <code>this</code>. For interviews, give the classic rule and mention the change.
+        </p>
+        <Code
+          id="flex"
+          code={`Student(int rno) {
+    if (rno <= 0) throw new IllegalArgumentException("bad rno " + rno);   // allowed first since Java 25
+    this(rno, "unknown", 0.0f);
+}`}
+        />
+      </Callout>
+      <Callout kind="warn" title="this(...) never makes a second object">
+        <p>
+          <code>this(...)</code> runs the other constructor on the <em>same</em> object; only one object is created, as the
           stepper shows. Also, a copy constructor like the one above is a <em>shallow</em> copy: if a field were an array or
           list, both objects would share it (see <a href="#/oop-java/cloning">Cloning</a>).
         </p>
       </Callout>
 
+      <h2>Practice</h2>
+      <Exercise
+        hint={<>Write the <code>(width, height)</code> constructor first. The other two can hand over to it with <code>this(...)</code>.</>}
+        solution={
+          <Code
+            id="ex-rect"
+            code={`class Rectangle {
+    int width, height;
+
+    Rectangle() {
+        this(1, 1);                       // a 1 x 1 square by default
+    }
+    Rectangle(int width, int height) {
+        this.width = width;
+        this.height = height;
+    }
+    Rectangle(Rectangle other) {
+        this(other.width, other.height);  // copy, reusing the main constructor
+    }
+    int area() { return width * height; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Rectangle a = new Rectangle();
+        Rectangle b = new Rectangle(4, 5);
+        Rectangle c = new Rectangle(b);
+        c.width = 10;                     // the copy is independent
+        System.out.println(a.area() + " " + b.area() + " " + c.area());
+    }
+}`}
+            output="1 20 50"
+          />
+        }
+      >
+        <p>
+          Write a <code>Rectangle</code> class with a no-arg constructor (a 1 × 1 square), a <code>(width, height)</code>{" "}
+          constructor and a copy constructor. Chain them with <code>this(...)</code> so the fields are assigned in only one place.
+          Add <code>area()</code> and show that changing the copy leaves the original alone.
+        </p>
+      </Exercise>
+      <Exercise
+        hint="Which name does the nearest declaration win for: the field or the parameter?"
+        solution={
+          <>
+            <p>
+              Both lines assign a parameter to itself, so the fields keep their defaults and it prints <code>null 0.0</code>. Add{" "}
+              <code>this.</code> on the left:
+            </p>
+            <Code
+              id="ex-fix"
+              code={`Book(String title, double price) {
+    this.title = title;
+    this.price = price;
+}`}
+            />
+            <p>
+              Now <code>new Book("Godaan", 199)</code> prints <code>Godaan 199.0</code>.
+            </p>
+          </>
+        }
+      >
+        <p>
+          This constructor compiles, but <code>new Book("Godaan", 199)</code> ends up with <code>title == null</code>. Say what it
+          prints and fix it.
+        </p>
+        <Code id="ex-bug" code={`Book(String title, double price) {
+    title = title;
+    price = price;
+}`} />
+      </Exercise>
+      <Exercise
+        hint={<>The method changes the field, then ends with <code>return this;</code>. Its return type is <code>Counter</code>.</>}
+        solution={
+          <Code
+            id="ex-chain"
+            code={`class Counter {
+    int value;
+    Counter add(int n) {
+        this.value += n;
+        return this;          // hand back the same object
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Counter c = new Counter().add(2).add(3).add(10);
+        System.out.println(c.value);
+    }
+}`}
+            output="15"
+          />
+        }
+      >
+        <p>
+          Write a <code>Counter</code> whose <code>add(int n)</code> returns the counter itself, so that{" "}
+          <code>new Counter().add(2).add(3).add(10)</code> works in one line and leaves <code>value</code> at 15.
+        </p>
+      </Exercise>
+
       <Recap
         items={[
           <>A constructor has the class's name and no return type. Write any constructor and the free no-arg one is gone.</>,
-          <><code>this(...)</code> must be the first statement and runs another constructor on the same object.</>,
+          <><code>this(...)</code> runs another constructor on the same object. Classically it must come first; Java 25 relaxes that.</>,
           <><code>this</code> is the object the code is running for. <code>this.name = name</code> separates field from parameter.</>,
           <>Without <code>this</code>, <code>name = name</code> silently assigns the parameter to itself.</>,
         ]}
@@ -902,38 +1161,39 @@ public class Main {
     }
 }`;
 
-const FINAL_CODE = `class Student {
-    final int rno;                 // a "blank final": no value yet...
-    String name;
-    Student(String name, int rno) {
-        this.name = name;
-        this.rno = rno;            // ...so every constructor must assign it exactly once
+const FINAL_CODE = `class Locker {
+    final int number;              // a "blank final": no value yet...
+    int coins;
+    Locker(int number, int coins) {
+        this.number = number;      // ...so the constructor must assign it exactly once
+        this.coins = coins;
     }
 }
 
 public class Main {
-    static final int MAX_MARKS = 100;          // constant: ALL_CAPS by convention
+    static final int MAX_COINS = 500;          // constant: ALL_CAPS by convention
 
     public static void main(String[] args) {
-        final Student kunal = new Student("Kunal", 10);
-        kunal.name = "Kunal Kushwaha";         // allowed: the OBJECT can change
-        // kunal = new Student("Rahul", 11);   // not allowed: the REFERENCE can't
-        System.out.println(kunal.name + " " + kunal.rno + " " + MAX_MARKS);
+        final Locker mine = new Locker(42, 1);
+        mine.coins = 99;                       // allowed: the OBJECT can change
+        // mine = new Locker(7, 0);            // not allowed: the REFERENCE can't
+        // mine.number = 43;                   // not allowed: the field is final
+        System.out.println(mine.number + " " + mine.coins + " " + MAX_COINS);
     }
 }`;
 
-const GC_CODE = `class Student {
-    String name;
-    Student(String name) { this.name = name; }
+const GC_CODE = `class Locker {
+    String owner;
+    Locker(String owner) { this.owner = owner; }
 }
 
 public class Main {
     public static void main(String[] args) {
-        Student a = new Student("Kunal");
-        Student b = new Student("Rahul");
-        a = b;              // Kunal's object: no references left
-        b = null;           // Rahul's object: still reachable through a
-        System.out.println(a.name);
+        Locker a = new Locker("Kunal");
+        Locker b = new Locker("Rahul");
+        a = b;              // Kunal's locker: no keys left
+        b = null;           // Rahul's locker: still reachable through a
+        System.out.println(a.owner);
     }
 }`;
 
@@ -957,23 +1217,19 @@ function WrappersFinalBody() {
   return (
     <>
       <Scenario
-        title="Lending a friend a copy of your locker key"
+        title="Your school locker and its keys"
         cast={[
-          ["Locker", "a school locker with some coins inside"],
-          ["Locker mine", "your key to your locker"],
-          ["mutate(Locker l)", "a friend with a copy of your key who adds coins to your locker"],
-          ["reassign(Locker l)", "a friend who swaps their copy for a key to a brand-new locker"],
-          ["Integer", "a sealed coin bag: its amount can never change (immutable)"],
-          ["swap(Integer, Integer)", "a friend handed copies of two bag tags, who swaps the tags in their own hand"],
-          ["Student", "a record whose roll number is final: set once at admission, while the name can be corrected"],
-          ["Connection", "a borrowed lab key that must be handed back, no matter what happens"],
+          ["Locker", "a school locker: a number painted on the door that never changes (final), and some coins inside"],
+          ["Locker mine", "your key to it. A variable holds a key (a reference), never the locker itself"],
+          ["mutate(l), reassign(l)", "two friends, each handed a copy of your key"],
+          ["Integer", "a sealed coin bag: the amount inside can never change"],
+          ["garbage collector", "the caretaker who empties any locker that nobody holds a key to"],
         ]}
       >
         <p>
-          A friend with a copy of your key can open <em>your</em> locker and change what's inside. You'll see it. But if they
-          throw their copy away and get a key to another locker, your key still opens your old locker. Swapping the tags they
-          hold doesn't move the tags in your hand either. Later, a roll number that can never change shows <code>final</code>,
-          and a lab key that must always be returned shows guaranteed cleanup.
+          You give a friend a copy of your locker key. They can open <em>your</em> locker and add coins, and you'll see them. But
+          if they swap their copy for a key to some other locker, your key still opens your old one. The number on your door can
+          never be repainted. And a locker that nobody has a key to any more gets emptied by the caretaker.
         </p>
       </Scenario>
 
@@ -983,14 +1239,17 @@ function WrappersFinalBody() {
       <p>
         <code>int</code>, <code>double</code>, <code>boolean</code> and the rest are plain values, kept small and fast. Each has
         a wrapper class (<code>Integer</code>, <code>Double</code>, <code>Boolean</code>…) that is a real object with methods.
+      </p>
+      <p>
         Java converts between them automatically: <strong>autoboxing</strong> (<code>Integer n = 45;</code>) and{" "}
-        <strong>unboxing</strong> (<code>int x = n;</code>). Collections and generics only hold objects, so{" "}
-        <code>{"List<int>"}</code> isn't allowed; you write <code>{"List<Integer>"}</code>.
+        <strong>unboxing</strong> (<code>int x = n;</code>). Collections only hold objects, so <code>{"List<int>"}</code> isn't
+        allowed; you write <code>{"List<Integer>"}</code>. An <code>Integer</code> is like a sealed coin bag: you can't change
+        the amount inside, only get a different bag.
       </p>
       <Callout kind="trap" title="Trap · Integer cache">
         <p>
           <code>Integer a = 127, b = 127; a == b</code> is <code>true</code>, but with 128 it's <code>false</code>. Autoboxing
-          reuses cached objects for −128 to 127, and <code>==</code> compares references. Compare wrappers with{" "}
+          reuses ready-made objects for −128 to 127, and <code>==</code> compares references. Compare wrappers with{" "}
           <code>equals()</code>. See "Integer caching" in <a href="#/oop-java/traps">Interview Traps</a>.
         </p>
         <Code
@@ -1008,8 +1267,8 @@ true`}
 
       <h2>Java is always pass-by-value</h2>
       <p>
-        A method gets a <em>copy</em> of whatever you pass. For an object, that copy is a copy of the reference. So a method can
-        change the object the reference points to, but it can't make the caller's variable point somewhere else.
+        A method gets a <em>copy</em> of whatever you pass. For an object, that copy is a copy of the reference: a copy of your
+        key. So a method can change the locker the key opens, but it can't make <em>your</em> key open a different locker.
       </p>
 
       <Code
@@ -1031,16 +1290,16 @@ true`}
         <Step line={8} caption={<>The swap works, but only on <code>swap</code>'s own variables. <code>main</code>'s arrows haven't moved.</>}>
           <Mem code="pass-s" frames={[{ title: "main()", slots: [{ name: "a", to: 0 }, { name: "b", to: 1 }] }, { title: "swap()", tone: "blue", slots: [{ name: "a", to: 1, tone: "amber" }, { name: "b", to: 0, tone: "amber" }, { name: "t", to: 0 }] }]} heap={[I10, I20]} label="swap swaps its own copies" />
         </Step>
-        <Step line={16} caption={<><code>swap</code> returns and its frame is gone, with its swapped copies. <code>main</code> prints <code>10 20</code>.</>}>
+        <Step line={16} caption={<><code>swap</code> returns and its frame is gone, with its swapped copies. <code>main</code>'s own <code>a</code> and <code>b</code> never moved.</>}>
           <Mem code="pass-s" frames={[{ title: "main()", slots: [{ name: "a", to: 0, tone: "green" }, { name: "b", to: 1, tone: "green" }] }]} heap={[I10, I20]} label="Back in main, nothing swapped" />
         </Step>
-        <Step line={18} caption={<>Now a mutable object: <code>mine</code> refers to a <code>Locker</code> holding 1 coin.</>}>
+        <Step line={18} caption={<>Now a locker: <code>mine</code> refers to a <code>Locker</code> holding 1 coin.</>}>
           <Mem code="pass-s" frames={[{ title: "main()", slots: [{ name: "mine", to: 0, tone: "blue" }] }]} heap={[{ title: "Locker", fields: ["coins = 1"] }]} label="mine refers to a Locker" />
         </Step>
         <Step line="10,19" caption={<><code>reassign</code> points its copy <code>l</code> at a brand-new locker. <code>mine</code> still points at the old one.</>}>
           <Mem code="pass-s" frames={[{ title: "main()", slots: [{ name: "mine", to: 0 }] }, { title: "reassign()", tone: "blue", slots: [{ name: "l", to: 1, tone: "amber" }] }]} heap={[{ title: "Locker", fields: ["coins = 1"] }, { title: "Locker", fields: ["coins = 99"], tone: "amber" }]} label="reassign repoints its copy" />
         </Step>
-        <Step line={20} caption={<><code>reassign</code> returns. Nothing refers to the 99-coin locker any more, and <code>main</code> prints <code>1</code>.</>}>
+        <Step line={20} caption={<><code>reassign</code> returns. Nothing refers to the 99-coin locker any more, and <code>mine</code> still points at the old one.</>}>
           <Mem code="pass-s" frames={[{ title: "main()", slots: [{ name: "mine", to: 0, tone: "green" }] }]} heap={[{ title: "Locker", fields: ["coins = 1"] }, { title: "Locker", fields: ["coins = 99"], label: "UNREACHABLE", tone: "red", dashed: true }]} label="The new Locker is unreachable" />
         </Step>
         <Step line="11,21" caption={<><code>mutate</code>'s copy <code>l</code> points at the <em>same</em> locker as <code>mine</code>, and changes what's inside.</>}>
@@ -1051,36 +1310,36 @@ true`}
         </Step>
       </Stepper>
 
-      <Callout kind="modern" title="Common misconception">
+      <Deep title="Why the Integer swap really fails">
         <p>
-          A common explanation says the <code>Integer</code> swap fails "because Integer is a final class". The real reason is
-          pass-by-value, which the <code>Locker</code> lines prove: <code>Locker</code> isn't final and reassigning still has no
-          effect (<L code="pass" line={19} />). <code>final class</code> only means "can't be subclassed". <code>Integer</code>{" "}
-          is also immutable, so there's no setter you could use instead.
+          You may hear that the swap fails "because Integer is a final class". The real reason is pass-by-value, and the{" "}
+          <code>Locker</code> lines prove it: <code>Locker</code> isn't final, and reassigning still has no effect (
+          <L code="pass" line={19} />). <code>final class</code> only means "can't be subclassed". <code>Integer</code> is also
+          immutable, so there's no setter you could use instead.
         </p>
-      </Callout>
+      </Deep>
 
       <h2>
         <code>final</code>
       </h2>
       <p>
-        A roll number is assigned once at admission and never changes. A name can be corrected. That is exactly{" "}
+        Your locker's number is painted on once and never changes. The coins inside change all the time. That is exactly{" "}
         <code>final</code> versus a normal field.
       </p>
       <Figure
         caption={
           <>
-            <code>final</code> on <code>kunal</code> locks the <em>arrow</em>, not the object. The object's <code>name</code>{" "}
-            can change; its <code>final</code> field <code>rno</code> cannot; the arrow cannot be moved to a new object.
+            <code>final</code> on <code>mine</code> locks the <em>arrow</em>, not the object. The locker's <code>coins</code>{" "}
+            can change; its <code>final</code> field <code>number</code> cannot; the arrow cannot be moved to a new locker.
           </>
         }
       >
         <Mem
           code="final"
-          frames={[{ title: "main()", slots: [{ name: "final kunal", to: 0, tone: "amber", line: 14 }] }]}
+          frames={[{ title: "main()", slots: [{ name: "final mine", to: 0, tone: "amber", line: 14 }] }]}
           heap={[
-            { title: "Student", fields: ["final rno = 10", 'name = "Kunal Kushwaha"'], line: "2,6,15" },
-            { title: 'Student "Rahul"', tone: "red", dashed: true, line: 16 },
+            { title: "Locker", fields: ["final number = 42", "coins = 99"], line: "2,5,15" },
+            { title: "Locker 7", tone: "red", dashed: true, line: 16 },
           ]}
           extra={
             <>
@@ -1090,28 +1349,29 @@ true`}
               </T>
             </>
           }
-          label="A final reference to a Student"
+          label="A final reference to a Locker"
         />
       </Figure>
 
-      <Code id="final" code={FINAL_CODE} hl="2,14" output="Kunal Kushwaha 10 100" />
+      <Code id="final" code={FINAL_CODE} hl="2,14" output="42 99 500" />
 
       <Compare>
         <Side kind="good" title="Change the object: allowed">
-          <Code id="f-ok" code={`kunal.name = "Kunal Kushwaha";`} />
+          <Code id="f-ok" code={`mine.coins = 99;`} />
           <p>
-            <L code="final" line={15} /> edits a field of the object. The reference still points to the same object.
+            <L code="final" line={15} /> edits a field of the object. The reference still points to the same locker.
           </p>
         </Side>
         <Side kind="bad" title="Repoint the reference: compile error">
           <Code
             id="f-bad"
-            code={`kunal = new Student("Rahul", 11);`}
+            code={`mine = new Locker(7, 0);`}
             outputKind="compile"
-            output={`Main.java:16: error: cannot assign a value to final variable kunal`}
+            output={`Main.java:16: error: cannot assign a value to final variable mine`}
           />
           <p>
-            This is <L code="final" line={16} /> uncommented: <code>kunal</code> was already assigned on <L code="final" line={14} />.
+            This is <L code="final" line={16} /> uncommented: <code>mine</code> was already assigned on <L code="final" line={14} />.
+            Uncommenting <L code="final" line={17} /> fails the same way, for the final field <code>number</code>.
           </p>
         </Side>
       </Compare>
@@ -1122,9 +1382,8 @@ true`}
           only <em>which</em> object, not the object's contents.
         </li>
         <li>
-          <strong>final field:</strong> must be assigned by the end of every constructor (<L code="final" line={6} />), or in its
-          declaration or an initialiser block. Older tutorials say "must be initialised when declared", which is stricter than
-          Java requires.
+          <strong>final field:</strong> must be assigned exactly once, by the end of every constructor (
+          <L code="final" line={5} />), or in its declaration.
         </li>
         <li>
           <strong>final method:</strong> can't be overridden. <strong>final class:</strong> can't be extended (<code>String</code>,{" "}
@@ -1139,57 +1398,784 @@ true`}
       <h2>Garbage collection</h2>
       <p>
         You never delete objects in Java. When nothing references an object any more, the garbage collector <em>may</em> reclaim
-        its memory, at a time the JVM chooses. Create objects in a loop and you will see that the collector doesn't run at all
-        for small workloads.
+        its memory, at a time the JVM chooses. Like the caretaker, it only empties lockers that nobody holds a key to.
       </p>
       <Stepper code="gc" after={<Code id="gc" code={GC_CODE} hl="10" output="Rahul" />}>
-        <Step line={8} caption={<><code>a</code> refers to Kunal's object.</>}>
-          <Mem code="gc" frames={[{ title: "main()", slots: [{ name: "a", to: 0, tone: "blue" }] }]} heap={[{ title: "Student", fields: ['name = "Kunal"'] }]} label="a refers to Kunal" />
+        <Step line={8} caption={<><code>a</code> refers to Kunal's locker.</>}>
+          <Mem code="gc" frames={[{ title: "main()", slots: [{ name: "a", to: 0, tone: "blue" }] }]} heap={[{ title: "Locker", fields: ['owner = "Kunal"'] }]} label="a refers to Kunal's locker" />
         </Step>
-        <Step line={9} caption={<><code>b</code> refers to Rahul's object. Two objects, each reachable.</>}>
-          <Mem code="gc" frames={[{ title: "main()", slots: [{ name: "a", to: 0 }, { name: "b", to: 1, tone: "blue" }] }]} heap={[{ title: "Student", fields: ['name = "Kunal"'] }, { title: "Student", fields: ['name = "Rahul"'] }]} label="Two reachable objects" />
+        <Step line={9} caption={<><code>b</code> refers to Rahul's locker. Two objects, each reachable.</>}>
+          <Mem code="gc" frames={[{ title: "main()", slots: [{ name: "a", to: 0 }, { name: "b", to: 1, tone: "blue" }] }]} heap={[{ title: "Locker", fields: ['owner = "Kunal"'] }, { title: "Locker", fields: ['owner = "Rahul"'] }]} label="Two reachable objects" />
         </Step>
-        <Step line={10} caption={<><code>a = b</code>: now both arrows point at Rahul. Nothing points at Kunal's object, so it is <strong>eligible</strong> for GC. It is not freed yet; the JVM decides when.</>}>
-          <Mem code="gc" frames={[{ title: "main()", slots: [{ name: "a", to: 1, tone: "amber" }, { name: "b", to: 1 }] }]} heap={[{ title: "Student", fields: ['name = "Kunal"'], label: "ELIGIBLE FOR GC", tone: "red", dashed: true }, { title: "Student", fields: ['name = "Rahul"'] }]} label="Kunal's object is unreachable" />
+        <Step line={10} caption={<><code>a = b</code>: now both arrows point at Rahul's locker. Nothing points at Kunal's, so it is <strong>eligible</strong> for GC. It is not freed yet; the JVM decides when.</>}>
+          <Mem code="gc" frames={[{ title: "main()", slots: [{ name: "a", to: 1, tone: "amber" }, { name: "b", to: 1 }] }]} heap={[{ title: "Locker", fields: ['owner = "Kunal"'], label: "ELIGIBLE FOR GC", tone: "red", dashed: true }, { title: "Locker", fields: ['owner = "Rahul"'] }]} label="Kunal's locker is unreachable" />
         </Step>
-        <Step line={11} caption={<><code>b = null</code> removes one arrow, but Rahul's object is still reachable through <code>a</code>, so it stays.</>}>
-          <Mem code="gc" frames={[{ title: "main()", slots: [{ name: "a", to: 1 }, { name: "b", val: "null", tone: "amber" }] }]} heap={[{ title: "Student", fields: ['name = "Kunal"'], label: "ELIGIBLE FOR GC", tone: "red", dashed: true }, { title: "Student", fields: ['name = "Rahul"'] }]} label="Rahul still reachable through a" />
+        <Step line={11} caption={<><code>b = null</code> removes one arrow, but Rahul's locker is still reachable through <code>a</code>, so it stays.</>}>
+          <Mem code="gc" frames={[{ title: "main()", slots: [{ name: "a", to: 1 }, { name: "b", val: "null", tone: "amber" }] }]} heap={[{ title: "Locker", fields: ['owner = "Kunal"'], label: "ELIGIBLE FOR GC", tone: "red", dashed: true }, { title: "Locker", fields: ['owner = "Rahul"'] }]} label="Rahul's locker still reachable through a" />
         </Step>
-        <Step line="12-13" caption={<>It prints <code>Rahul</code>. When <code>main</code> ends, its frame disappears, and with no arrows left both objects become eligible.</>}>
-          <Mem code="gc" frames={[]} heap={[{ title: "Student", fields: ['name = "Kunal"'], tone: "red", dashed: true }, { title: "Student", fields: ['name = "Rahul"'], tone: "red", dashed: true }]} label="Frame gone, both objects eligible" />
+        <Step line="12-13" caption={<>Line 12 prints through <code>a</code>. When <code>main</code> ends, its frame disappears, and with no arrows left both objects become eligible.</>}>
+          <Mem code="gc" frames={[]} heap={[{ title: "Locker", fields: ['owner = "Kunal"'], tone: "red", dashed: true }, { title: "Locker", fields: ['owner = "Rahul"'], tone: "red", dashed: true }]} label="Frame gone, both objects eligible" />
         </Step>
       </Stepper>
 
-      <Callout kind="modern" title="Older Java vs. modern Java">
+      <Callout kind="modern" title="No destructors in Java">
         <p>
-          Older Java code uses <code>finalize()</code> as a destructor-like hook. It has been deprecated since Java 9 and marked
-          for removal since Java 18 (JEP 421): it may never run, it slows the collector, and it isn't a destructor. To release
-          files, sockets or connections, use <code>try</code>-with-resources with <code>AutoCloseable</code> (or{" "}
-          <code>java.lang.ref.Cleaner</code> as a safety net). In an interview, say exactly that. Likewise,{" "}
-          <code>new Integer(45)</code> is deprecated; use autoboxing or <code>Integer.valueOf(45)</code>.
+          Older code uses <code>finalize()</code> as a destructor-like hook. It has been deprecated since Java 9 and marked for
+          removal since Java 18 (JEP 421): it may never run. In an interview, say "Java has no destructors; release files and
+          connections with try-with-resources". Likewise, <code>new Integer(45)</code> is deprecated; use autoboxing or{" "}
+          <code>Integer.valueOf(45)</code>.
         </p>
       </Callout>
 
-      <Code
-        id="conn"
-        code={CONN_CODE}
-        hl="9"
-        output={`open
+      <Deep title="How try-with-resources hands back the key">
+        <p>
+          Some objects hold something outside Java's memory, like an open file or a database connection: a borrowed lab key that
+          must always be returned. Waiting for the garbage collector is no good, because it may never run. Instead the class
+          promises a <code>close()</code> method by writing{" "}
+          <Later href="#/oop-java/interfaces" lesson="Interfaces">
+            <code>implements AutoCloseable</code> (read it as "this class has a <code>close()</code> method")
+          </Later>
+          , and{" "}
+          <Later href="#/oop-java/polymorphism" lesson="Polymorphism">
+            <code>@Override</code> (a label asking the compiler to check that <code>close()</code> really is that promised method)
+          </Later>{" "}
+          marks it.
+        </p>
+        <Code
+          id="conn"
+          code={CONN_CODE}
+          hl="9"
+          output={`open
 query
 closed, guaranteed`}
-      />
-      <p>
-        <L code="conn" line={9} /> opens the connection in the <code>try</code> header. When the block ends on{" "}
-        <L code="conn" line={11} />, Java calls <L code="conn" line={4}>close()</L> for you, even if <code>query()</code> had
-        thrown. Cleanup is tied to the code block, not to the garbage collector.
-      </p>
+        />
+        <p>
+          <L code="conn" line={9} /> opens the connection in the{" "}
+          <Later href="#/oop-java/exceptions" lesson="Exception Handling">
+            <code>try</code> header
+          </Later>
+          . When the block ends on <L code="conn" line={11} />, Java calls <L code="conn" line={4}>close()</L> for you, even if{" "}
+          <code>query()</code> had thrown an error. Cleanup is tied to the code block, not to the garbage collector.{" "}
+          <code>java.lang.ref.Cleaner</code> exists as a last-resort safety net.
+        </p>
+      </Deep>
+
+      <h2>Practice</h2>
+      <Exercise
+        hint="One version takes an int, the other a Locker. Which one gets a copy of a number, and which a copy of a key?"
+        solution={
+          <Code
+            id="ex-coins"
+            code={`class Locker {
+    int coins;
+    Locker(int coins) { this.coins = coins; }
+}
+
+public class Main {
+    static void addCoins(int coins, int n) { coins += n; }        // changes a copy of the number
+    static void addCoins(Locker l, int n)  { l.coins += n; }      // changes the shared object
+
+    public static void main(String[] args) {
+        int pocket = 5;
+        addCoins(pocket, 10);
+        System.out.println(pocket);
+
+        Locker mine = new Locker(5);
+        addCoins(mine, 10);
+        System.out.println(mine.coins);
+    }
+}`}
+            output={`5
+15`}
+          />
+        }
+      >
+        <p>
+          Write two methods named <code>addCoins</code>: one takes an <code>int coins</code>, the other a <code>Locker</code>. Both
+          add <code>n</code>. Call each with 5 coins and <code>n = 10</code>, print the caller's value, and explain why only one
+          caller sees 15.
+        </p>
+      </Exercise>
+      <Exercise
+        hint={<>Think about what <code>final</code> promises about the field after the constructor has run.</>}
+        solution={
+          <>
+            <p>It doesn't compile. A final field can be assigned only once, and the constructor already did it:</p>
+            <Code
+              id="ex-final"
+              code={`class Locker {
+    final int number;
+    Locker(int number) { this.number = number; }
+    void setNumber(int n) { number = n; }
+}`}
+              outputKind="compile"
+              output={`Main.java:4: error: cannot assign a value to final variable number
+    void setNumber(int n) { number = n; }
+                            ^`}
+            />
+            <p>Remove the setter. To "change" the number, the school issues a new locker.</p>
+          </>
+        }
+      >
+        <p>
+          Give <code>Locker</code> a <code>final int number</code> set in the constructor, then try to add a{" "}
+          <code>setNumber(int n)</code> method. Predict the compiler's answer before you run it.
+        </p>
+      </Exercise>
+      <Exercise
+        hint={<><code>==</code> on two <code>Integer</code>s compares objects. Which method compares values?</>}
+        solution={
+          <Code
+            id="ex-int"
+            code={`public class Main {
+    static boolean sameCoins(Integer a, Integer b) {
+        return a.equals(b);          // compares the values, not the objects
+    }
+
+    public static void main(String[] args) {
+        Integer x = 1000, y = 1000;
+        System.out.println(x == y);            // two different objects
+        System.out.println(sameCoins(x, y));
+    }
+}`}
+            output={`false
+true`}
+          />
+        }
+      >
+        <p>
+          Write <code>sameCoins(Integer a, Integer b)</code> that returns <code>true</code> when two coin bags hold the same amount.
+          Test it with 1000 and 1000, and print <code>x == y</code> next to it to see why <code>==</code> is the wrong tool.
+        </p>
+      </Exercise>
 
       <Recap
         items={[
           <>Wrappers make primitives into objects. Autoboxing converts for you; compare wrappers with <code>equals()</code>, not <code>==</code>.</>,
           <>Java is always pass-by-value. For objects the value is a reference: you can change the object, not the caller's variable.</>,
           <><code>final</code> on a reference locks which object it points to, not the object's contents.</>,
-          <>An object with no references left is eligible for GC; when it is collected is up to the JVM. Use try-with-resources, never <code>finalize()</code>.</>,
+          <>An object with no references left is eligible for GC; when it is collected is up to the JVM. Java has no destructors: don't rely on <code>finalize()</code>.</>,
+        ]}
+      />
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Lesson 5 · Strings, the pool & StringBuilder                        */
+/* ------------------------------------------------------------------ */
+
+// Every snippet in this lesson was compiled and run on Java 26; outputs are pasted from those runs.
+
+const POOL_CODE = `public class Main {
+    public static void main(String[] args) {
+        String a = "Kunal";                 // literal: taken from the pool
+        String b = "Kunal";                 // same literal: the same pool object
+        String c = new String("Kunal");     // new: always a fresh heap object
+        String d = c.intern();              // the pool's object with c's text
+
+        System.out.println(a == b);
+        System.out.println(a == c);
+        System.out.println(a.equals(c));
+        System.out.println(a == d);
+    }
+}`;
+
+const FOLD_CODE = `public class Main {
+    public static void main(String[] args) {
+        String full = "Kunal";
+        String first = "Ku";
+        final String part = "Ku";
+
+        System.out.println(full == "Ku" + "nal");      // two literals: javac joins them
+        System.out.println(full == first + "nal");     // a variable: joined at run time
+        System.out.println(full == part + "nal");      // final + literal: still a constant
+        System.out.println(full == (first + "nal").intern());
+    }
+}`;
+
+const IMMUT_CODE = `public class Main {
+    public static void main(String[] args) {
+        String name = "kunal";
+        name.toUpperCase();                  // returns a new String... thrown away
+        System.out.println(name);
+
+        String upper = name.toUpperCase();   // keep the new object
+        System.out.println(upper);
+
+        String alias = name;                 // two references, one object
+        name = name + " kushwaha";           // name now points at a NEW object
+        System.out.println(alias);
+        System.out.println(name);
+    }
+}`;
+
+const HASHKEY_CODE = `import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Map<String, Integer> marks = new HashMap<>();
+        String kunal = "Kunal";
+        marks.put(kunal, 90);
+        // kunal can't be changed in place, so its hash and bucket never move
+        System.out.println(marks.get("Kunal"));
+
+        Map<List<String>, Integer> teams = new HashMap<>();
+        List<String> key = new ArrayList<>(List.of("Kunal"));
+        teams.put(key, 1);
+        key.add("Rahul");                    // a mutable key changes AFTER it was stored
+        System.out.println(teams.get(key));
+        System.out.println(teams.size());
+    }
+}`;
+
+const CHECK_CODE = `void openReport(String path) throws IOException {
+    if (!path.startsWith("/reports/")) throw new SecurityException(path);
+    // If Strings could change, another thread holding this same object
+    // could turn it into "/etc/passwd" right here, after the check passed.
+    System.out.println(Files.readString(Path.of(path)));
+}`;
+
+const LOOP_CODE = `public class Main {
+    public static void main(String[] args) {
+        int n = 100_000;
+
+        long t0 = System.nanoTime();
+        String s = "";
+        for (int i = 0; i < n; i++) {
+            s += "x";                        // copies the whole string every time
+        }
+        long t1 = System.nanoTime();
+
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            sb.append("x");                  // writes into one growing buffer
+        }
+        String built = sb.toString();
+        long t2 = System.nanoTime();
+
+        System.out.println("String +=      " + (t1 - t0) / 1_000_000 + " ms, length " + s.length());
+        System.out.println("StringBuilder  " + (t2 - t1) / 1_000_000 + " ms, length " + built.length());
+    }
+}`;
+
+const PLUS_CODE = `System.out.println(1 + 2 + "3" + 4 + 5);
+System.out.println("Sum: " + (4 + 5));`;
+
+const BUILDER_CODE = `public class Main {
+    public static void main(String[] args) {
+        StringBuilder sb = new StringBuilder("Kunal");
+        sb.append(" Kushwaha").append(", roll ").append(15);   // append returns sb: chainable
+        System.out.println(sb);
+
+        sb.insert(0, "Mr ");
+        sb.setCharAt(3, 'k');
+        sb.deleteCharAt(sb.length() - 1);
+        System.out.println(sb);
+
+        System.out.println(new StringBuilder("Kunal").reverse());
+        String done = sb.toString();         // freeze it into an immutable String
+        System.out.println(done.length() + " " + sb.capacity());
+    }
+}`;
+
+const RACE_CODE = `public class Main {
+    static void fill(Appendable out) throws InterruptedException {
+        Runnable job = () -> {               // 100,000 appends...
+            for (int i = 0; i < 100_000; i++) {
+                try { out.append('x'); } catch (Exception e) { System.out.println("  " + e); return; }
+            }
+        };
+        Thread t1 = new Thread(job), t2 = new Thread(job);   // ...by each of two threads
+        t1.start(); t2.start();
+        t1.join(); t2.join();
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        StringBuilder builder = new StringBuilder();
+        fill(builder);
+        System.out.println("StringBuilder length " + builder.length());
+
+        StringBuffer buffer = new StringBuffer();
+        fill(buffer);
+        System.out.println("StringBuffer  length " + buffer.length());
+    }
+}`;
+
+function StringsBody() {
+  const POOLED: Obj = { title: 'String "Kunal"', label: "STRING POOL", tone: "green" };
+  const FRESH: Obj = { title: 'String "Kunal"', label: "OUTSIDE THE POOL" };
+  return (
+    <>
+      <Scenario
+        title="The college notice board"
+        cast={[
+          ['"Kunal" (a literal)', "a laminated sheet pinned on the notice board"],
+          ["string pool", "the notice board: one sheet per distinct text, shared by everyone"],
+          ['new String("Kunal")', "asking the print room for your own copy, even though the board has one"],
+          ["intern()", "\"is this text on the board? Then point me at the board's sheet\""],
+          ["StringBuilder", "a whiteboard: edit freely, print once at the end"],
+        ]}
+      >
+        <p>
+          The college pins one laminated sheet per notice, and every student who needs it looks at that same sheet. Nobody can
+          scribble on a laminated sheet, so it's safe for hundreds of students to share it. Anyone can still ask the print room
+          for a private copy: a different piece of paper with the same words. For a long notice, the office drafts on a
+          whiteboard and prints once.
+        </p>
+      </Scenario>
+
+      <h2>Two ways to make a String</h2>
+      <p>
+        <code>String</code> is a class, so every string is an object on the heap. Java gives it one shortcut no other class has:
+        the <strong>literal</strong> <code>"Kunal"</code>.
+      </p>
+      <p>
+        Literals come from the <strong>string pool</strong>: a table of shared String objects, one per distinct text.{" "}
+        <code>new String(...)</code> skips the pool and always makes a fresh object.
+      </p>
+
+      <Stepper
+        code="pool"
+        after={
+          <Code
+            id="pool"
+            code={POOL_CODE}
+            hl="3-6"
+            output={`true
+false
+true
+true`}
+          />
+        }
+      >
+        <Step line={3} caption={<>The first time this line runs, the JVM looks up <code>"Kunal"</code> in the pool, doesn't find it, adds it, and stores a reference in <code>a</code>.</>}>
+          <Mem code="pool" frames={[{ title: "main()", slots: [{ name: "a", to: 0, tone: "blue" }] }]} heap={[POOLED]} label="a refers to the pooled Kunal" />
+        </Step>
+        <Step line={4} caption={<>Same text, so the pool hands back the <em>same</em> object. No new String is created: <code>a</code> and <code>b</code> are two arrows to one sheet.</>}>
+          <Mem code="pool" frames={[{ title: "main()", slots: [{ name: "a", to: 0 }, { name: "b", to: 0, tone: "blue" }] }]} heap={[POOLED]} label="a and b share the pooled Kunal" />
+        </Step>
+        <Step line={5} caption={<><code>new</code> always allocates a fresh object outside the pool, even though the pool already has <code>"Kunal"</code>. It copies the pooled text.</>}>
+          <Mem code="pool" frames={[{ title: "main()", slots: [{ name: "a", to: 0 }, { name: "b", to: 0 }, { name: "c", to: 1, tone: "blue" }] }]} heap={[POOLED, { ...FRESH, tone: "amber" }]} label="c refers to a new object outside the pool" />
+        </Step>
+        <Step line={6} caption={<><code>intern()</code> looks up <code>c</code>'s text in the pool and returns the pool's object (adding the text first if it were missing). It doesn't change <code>c</code>.</>}>
+          <Mem code="pool" frames={[{ title: "main()", slots: [{ name: "a", to: 0 }, { name: "b", to: 0 }, { name: "c", to: 1 }, { name: "d", to: 0, tone: "blue" }] }]} heap={[POOLED, FRESH]} label="d refers to the pooled Kunal" />
+        </Step>
+        <Step line="8-11" caption={<><code>==</code> compares arrows. <code>a</code>, <code>b</code> and <code>d</code> point at one object, so <code>a == b</code> and <code>a == d</code> are <code>true</code>; <code>c</code> points elsewhere, so <code>a == c</code> is <code>false</code>. <code>equals()</code> compares the characters, so <code>a.equals(c)</code> is <code>true</code>.</>}>
+          <Mem code="pool" frames={[{ title: "main()", slots: [{ name: "a", to: 0, tone: "green" }, { name: "b", to: 0, tone: "green" }, { name: "c", to: 1, tone: "amber" }, { name: "d", to: 0, tone: "green" }] }]} heap={[POOLED, FRESH]} label="Comparing the four references" />
+        </Step>
+      </Stepper>
+
+      <Callout kind="trap" title={<>Trap · how many objects does <code>new String("Kunal")</code> create?</>}>
+        <p>
+          Up to <strong>two</strong>: the pooled <code>"Kunal"</code> for the literal, if the pool doesn't have it yet, plus the new
+          object outside the pool (<L code="pool" line={5} />). Here the literal is already pooled after{" "}
+          <L code="pool" line={3} />, so only one new object is made. In real code, just use the literal.
+        </p>
+      </Callout>
+
+      <h2>
+        <code>==</code> vs <code>equals()</code>
+      </h2>
+      <p>
+        <code>==</code> asks "same object?". <code>equals()</code> asks "same characters?". For text you almost always mean the
+        second.
+      </p>
+      <Callout kind="trap" title={<>Trap · <code>==</code> passes your tests, then fails on real input</>}>
+        <p>
+          Tests often use literals, and literals share pool objects, so <code>role == "admin"</code> seems to work. Text read from a
+          user, a file or a database is built at run time, so the same check silently returns <code>false</code>.
+        </p>
+        <p>
+          Always write <code>"admin".equals(role)</code>. It is also safe when <code>role</code> is <code>null</code>, while{" "}
+          <code>role.equals("admin")</code> would throw a <code>NullPointerException</code>.
+        </p>
+      </Callout>
+
+      <Deep title="Go deeper: where the pool lives, and when + is joined by javac">
+        <p>
+          Since Java 7 the pooled objects live in the ordinary heap (before that, in a separate area called PermGen), and the
+          garbage collector can reclaim them like any other object.
+        </p>
+        <p>
+          A <code>+</code> between two literals is a <strong>constant expression</strong>: javac joins it while compiling, and the
+          class file only contains <code>"Kunal"</code>. A <code>+</code> with an ordinary variable runs when the program runs and
+          builds a new object. A <code>final</code> variable set to a literal counts as a constant, so it is joined early too.
+        </p>
+        <Code
+          id="fold"
+          code={FOLD_CODE}
+          hl="7-9"
+          output={`true
+false
+true
+true`}
+        />
+        <p>
+          <L code="fold" line={7} /> compares the pooled <code>"Kunal"</code> with itself. <L code="fold" line={8} /> builds{" "}
+          <code>"Kunal"</code> at run time: same characters, different object. <L code="fold" line={9} /> is joined by javac because{" "}
+          <code>part</code> is <code>final</code>. <L code="fold" line={10} /> interns the run-time result, which returns the pool's
+          object.
+        </p>
+      </Deep>
+
+      <h2>Strings never change</h2>
+      <p>
+        A String is <strong>immutable</strong>: once created, its characters never change. Methods that look like edits (
+        <code>toUpperCase</code>, <code>trim</code>, <code>replace</code>, <code>+</code>) return a <em>new</em> String and leave
+        the original alone, like printing a fresh sheet instead of scribbling on the laminated one.
+      </p>
+      <Code
+        id="immut"
+        code={IMMUT_CODE}
+        hl="4,11"
+        output={`kunal
+KUNAL
+kunal
+kunal kushwaha`}
+      />
+      <Figure
+        caption={
+          <>
+            After <L code="immut" line={11} />. The upper-case copy from <L code="immut" line={4} /> was made and dropped.{" "}
+            <code>name = name + " kushwaha"</code> didn't edit <code>"kunal"</code>; it built a new object and moved the{" "}
+            <code>name</code> arrow, so <code>alias</code> still sees <code>kunal</code>.
+          </>
+        }
+      >
+        <Mem
+          code="immut"
+          frames={[{ title: "main()", slots: [{ name: "name", to: 3, tone: "amber", line: 11 }, { name: "upper", to: 2, line: 7 }, { name: "alias", to: 0, line: 10 }] }]}
+          heap={[
+            { title: 'String "kunal"', label: "STRING POOL", tone: "green", line: 3 },
+            { title: 'String "KUNAL"', label: "THROWN AWAY", tone: "red", dashed: true, line: 4 },
+            { title: 'String "KUNAL"', line: 7 },
+            { title: 'String "kunal kushwaha"', tone: "amber", line: 11 },
+          ]}
+          label="Each change makes a new String"
+        />
+      </Figure>
+
+      <Callout kind="trap" title="Trap · calling a String method on its own does nothing">
+        <p>
+          <code>name.toUpperCase();</code> or <code>input.trim();</code> on a line by itself compiles, runs, and changes nothing (
+          <L code="immut" line={4} />). Keep the result: <code>name = name.toUpperCase();</code>.
+        </p>
+      </Callout>
+
+      <p>
+        How does Java guarantee it? <code>String</code> is a <code>final</code> class, so no subclass can add a setter. Its
+        characters sit in a <code>private final</code> array, and no method writes to that array or hands it out.
+      </p>
+
+      <h2>Why immutability matters</h2>
+      <Points>
+        <li>
+          <strong>The pool depends on it.</strong> <code>a</code> and <code>b</code> above share one object. If <code>a</code> could
+          edit it, <code>b</code> would change too, and so would every other literal <code>"Kunal"</code> in the program.
+        </li>
+        <li>
+          <strong>Security.</strong> Strings carry file paths, URLs and user names. Code checks a String once and then uses it. If it
+          could change between the check and the use, the check would mean nothing.
+        </li>
+        <li>
+          <strong>Hashing.</strong> A String works out its <code>hashCode()</code> once and remembers it. That is only safe because
+          the text never changes, and it is why Strings make perfect <code>HashMap</code> keys.
+        </li>
+        <li>
+          <strong>Thread safety.</strong> Many{" "}
+          <Later href="#/os/java-threads" lesson="Java threads, locks and the memory model">
+            threads (parts of one program running at the same time)
+          </Later>{" "}
+          can read one String with no extra care: there is no half-finished change for them to see.
+        </li>
+      </Points>
+
+      <Deep title="Go deeper: the security check, a broken HashMap key, and passwords">
+        <Code id="check" code={CHECK_CODE} hl="2,5" />
+        <p>
+          <L code="check" line={2} /> checks the path and <L code="check" line={5} /> uses it. Because the String can't change, what
+          was checked is exactly what gets opened. And because <code>String</code> is <code>final</code>, nobody can pass in a sneaky
+          subclass whose <code>startsWith</code> always says yes.
+        </p>
+        <Code
+          id="hashkey"
+          code={HASHKEY_CODE}
+          hl="7,14"
+          output={`90
+null
+1`}
+        />
+        <p>
+          The String key works forever (<L code="hashkey" line={9} />). The list key's hash code changes on{" "}
+          <L code="hashkey" line={14} />, so <code>get</code> looks in a different bucket and finds nothing, though the entry is
+          still in the map (<L code="hashkey" line={16}>size is 1</L>). Strings can't do this to you.
+        </p>
+        <p>
+          The cost of immutability: a String can't be wiped. A password in one stays in memory until the collector removes it.
+          That's why <code>Console.readPassword()</code> returns a <code>char[]</code>, which you can overwrite with{" "}
+          <code>Arrays.fill(pw, '0')</code> as soon as you're done.
+        </p>
+      </Deep>
+
+      <h2>Concatenation in a loop</h2>
+      <p>
+        Since a String can't grow, <code>s += "x"</code> builds a brand-new String holding all the old characters plus one more,
+        and the old String becomes garbage.
+      </p>
+      <p>
+        Do that <em>n</em> times and you copy 1 + 2 + … + <em>n</em> characters, about <em>n</em>²/2. A{" "}
+        <code>StringBuilder</code> keeps one buffer and writes into it, so the same loop copies about <em>n</em> characters.
+      </p>
+      <Code
+        id="loop"
+        code={LOOP_CODE}
+        hl="8,14"
+        output={`String +=      298 ms, length 100000
+StringBuilder  1 ms, length 100000`}
+        note="Times from one run with JDK 26 on a laptop. Yours will differ; the gap won't."
+      />
+      <Figure
+        caption={
+          <>
+            After three turns of each loop. Every <L code="loop" line={8}>s += "x"</L> made a new String and left the old one as
+            garbage. The builder is one object; when its buffer is full it allocates a bigger one, about twice the size.
+          </>
+        }
+      >
+        <Mem
+          code="loop"
+          frames={[{ title: "main()", slots: [{ name: "s", to: 2, line: 8 }, { name: "sb", to: 3, tone: "blue", line: 14 }] }]}
+          heap={[
+            { title: 'String "x"', label: "GARBAGE", tone: "red", dashed: true, line: 8 },
+            { title: 'String "xx"', label: "GARBAGE", tone: "red", dashed: true, line: 8 },
+            { title: 'String "xxx"', line: 8 },
+            { title: "StringBuilder", fields: ["count = 3, capacity = 16", 'value = "xxx" + 13 free'], tone: "blue", line: "12,14" },
+          ]}
+          label="Three String objects versus one StringBuilder"
+        />
+      </Figure>
+      <p>
+        For a single expression like <code>"Hi " + name + "!"</code>, keep <code>+</code>: javac already makes it fast, and it
+        reads better. Only loops, and text built up over many steps, need a builder.
+      </p>
+
+      <Callout kind="trap" title={<>Trap · <code>+</code> reads left to right</>}>
+        <p>
+          <code>+</code> adds numbers until it meets a String; from then on it joins text.
+        </p>
+        <Code
+          id="plus"
+          code={PLUS_CODE}
+          output={`3345
+Sum: 9`}
+        />
+        <p>
+          <code>1 + 2</code> is <code>3</code>, then <code>3 + "3"</code> is <code>"33"</code>, and the 4 and 5 are appended as text.
+          Brackets force the sum first.
+        </p>
+      </Callout>
+
+      <h2>
+        <code>StringBuilder</code> and <code>StringBuffer</code>
+      </h2>
+      <p>
+        <code>StringBuilder</code> is a String you can edit: append, insert, delete and reverse all change the same object. Call{" "}
+        <code>toString()</code> when you're done to get an ordinary immutable String.
+      </p>
+      <Code
+        id="builder"
+        code={BUILDER_CODE}
+        hl="4,13"
+        output={`Kunal Kushwaha, roll 15
+Mr kunal Kushwaha, roll 1
+lanuK
+25 44`}
+      />
+      <p>
+        Every method returns the builder itself, so calls chain (<L code="builder" line={4} />). The last line shows the
+        buffer's size: it started at 16 plus the starting text (21) and grew to 44 when the text outgrew it. For a big job, size
+        it up front: <code>new StringBuilder(10_000)</code>.
+      </p>
+      <p>
+        <code>StringBuffer</code> is the older twin with the same methods. Each method lets only one thread in at a time, which
+        makes it safe to share between threads and a little slower. A builder that is a local variable is never shared, so use{" "}
+        <code>StringBuilder</code> by default.
+      </p>
+      <Table
+        head={["", "String", "StringBuilder", "StringBuffer"]}
+        rows={[
+          ["Can change in place", "✗", "✓", "✓"],
+          ["Safe to share between threads", "✓ (immutable)", "✗", "✓ (one thread at a time)"],
+          ["Building text in a loop", "slow: copies every time", "fastest", "slightly slower"],
+          ["Use it for", "values, keys, constants", "building text (the default)", "old APIs, or a buffer really shared by threads"],
+        ]}
+      />
+
+      <Deep title="Go deeper: watch StringBuilder lose characters between two threads">
+        <p>
+          This demo needs threads, taught in{" "}
+          <a href="#/os/java-threads">Java threads, locks and the memory model</a>. For now: a <code>Thread</code> runs a piece of
+          code (here the lambda <code>job</code>) alongside <code>main</code>; <code>start()</code> launches it and{" "}
+          <code>join()</code> waits for it to finish. <code>StringBuffer</code>'s methods are <code>synchronized</code>: they take
+          the object's lock, so only one thread is inside at a time.
+        </p>
+        <Code
+          id="race"
+          code={RACE_CODE}
+          hl="5,15,19"
+          output={`StringBuilder length 106390
+StringBuffer  length 200000`}
+          note="The builder's number changes every run (102,080 to 106,390 in ours), and it can throw ArrayIndexOutOfBoundsException instead. The buffer always reaches 200,000."
+        />
+        <p>
+          Two threads append 100,000 characters each. Inside <code>append</code>, the builder reads its length, writes the
+          character and stores the new length. Two threads doing that at once overwrite each other's work, so characters vanish (
+          <L code="race" line={16}>StringBuilder</L>). The buffer's lock makes each <code>append</code> run alone (
+          <L code="race" line={20}>StringBuffer</L>). Even so, each call is safe but a sequence of calls is not: "check the length,
+          then append" can still race.
+        </p>
+        <p>
+          And what does javac do with <code>+</code>? Since Java 9 (JEP 280) it compiles <code>a + b</code> into one{" "}
+          <code>invokedynamic</code> call to <code>StringConcatFactory</code>; before that, into a hidden{" "}
+          <code>StringBuilder</code>. Neither can help a loop, because each turn still has to produce a complete new String.
+        </p>
+      </Deep>
+
+      <h2>Interview questions</h2>
+      <QA level="basic" q={<>What is the String pool, and how many objects does <code>new String("Kunal")</code> create?</>}>
+        <p>
+          A table of shared String objects, one per distinct text, that every literal comes from. <code>new String("Kunal")</code>{" "}
+          makes up to two objects: the pooled literal if it isn't there yet, plus one new object outside the pool. The pool saves
+          memory: a literal used in 500 places is one object.
+        </p>
+      </QA>
+      <QA level="basic" q="Why is String immutable?">
+        <p>
+          So it can be shared safely. Four reasons: the pool (shared literals can't be changed under you), security (a checked
+          path stays what was checked), hashing (the hash code is computed once and cached) and thread safety (no locks needed).
+          The cost is a new object for every edit.
+        </p>
+      </QA>
+      <QA level="mid" q={<><code>==</code> vs <code>equals()</code> on Strings? What does <code>intern()</code> do?</>}>
+        <p>
+          <code>==</code> asks "same object?"; <code>equals()</code> asks "same characters?". Literals share pool objects, so{" "}
+          <code>==</code> happens to be true for them, but text built at run time is a separate object. <code>intern()</code>{" "}
+          returns the pool's object for that text. Never use it just to make <code>==</code> work: use <code>equals()</code>.
+        </p>
+      </QA>
+      <QA level="mid" q={<>Why is <code>+=</code> on a String inside a loop slow?</>}>
+        <p>
+          Each <code>+=</code> creates a whole new String, so <em>n</em> turns copy about <em>n</em>²/2 characters. One{" "}
+          <code>StringBuilder</code> outside the loop copies about <em>n</em>. For a single expression, <code>+</code> is fine.
+        </p>
+      </QA>
+      <QA level="mid" q={<><code>String</code> vs <code>StringBuilder</code> vs <code>StringBuffer</code>?</>}>
+        <p>
+          <code>String</code> is immutable. <code>StringBuilder</code> and <code>StringBuffer</code> can be edited and have the same
+          methods; only <code>StringBuffer</code>'s are synchronized (one thread at a time). Use <code>StringBuilder</code> by
+          default; <code>StringBuffer</code> only beats it when one buffer really is shared between threads.
+        </p>
+      </QA>
+
+      <h2>Practice</h2>
+      <Exercise
+        hint={<><code>new StringBuilder(s).reverse()</code> gives the reversed text. Compare with the right method.</>}
+        solution={
+          <>
+          <p>
+            <code>reversed</code> is built at run time, so it is a different object from the literal even when the characters
+            match. <code>==</code> would say <code>false</code> for <code>"madam"</code>.
+          </p>
+          <Code
+            id="ex-pal"
+            code={`public class Main {
+    static boolean isPalindrome(String s) {
+        String reversed = new StringBuilder(s).reverse().toString();
+        return s.equals(reversed);            // equals, never ==
+    }
+
+    public static void main(String[] args) {
+        System.out.println(isPalindrome("madam"));
+        System.out.println(isPalindrome("kunal"));
+    }
+}`}
+            output={`true
+false`}
+          />
+          </>
+        }
+      >
+        <p>
+          Write <code>isPalindrome(String s)</code> using <code>StringBuilder</code>. Test it with <code>"madam"</code> and{" "}
+          <code>"kunal"</code>. Why would <code>s == reversed</code> be wrong even for <code>"madam"</code>?
+        </p>
+      </Exercise>
+      <Exercise
+        hint="One builder before the loop, one append per turn, one toString() at the end."
+        solution={
+          <Code
+            id="ex-stars"
+            code={`public class Main {
+    static String stars(int n) {
+        StringBuilder sb = new StringBuilder(n);   // room for n chars up front
+        for (int i = 0; i < n; i++) {
+            sb.append('*');
+        }
+        return sb.toString();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(stars(5));
+        System.out.println(stars(0).isEmpty());
+    }
+}`}
+            output={`*****
+true`}
+          />
+        }
+      >
+        <p>
+          Write <code>stars(int n)</code> that returns a line of <em>n</em> stars, without using <code>+=</code> in the loop.
+        </p>
+      </Exercise>
+      <Exercise
+        hint={<><code>split(" +")</code> splits on one or more spaces; <code>charAt(0)</code> is a word's first letter.</>}
+        solution={
+          <Code
+            id="ex-init"
+            code={`public class Main {
+    static String initials(String fullName) {
+        StringBuilder sb = new StringBuilder();
+        for (String word : fullName.trim().split(" +")) {
+            sb.append(Character.toUpperCase(word.charAt(0)));
+        }
+        return sb.toString();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(initials("Kunal Kushwaha"));
+        System.out.println(initials("  rahul   kumar rana "));
+    }
+}`}
+            output={`KK
+RKR`}
+          />
+        }
+      >
+        <p>
+          Write <code>initials(String fullName)</code> for the notice board's sign-up sheet: <code>"Kunal Kushwaha"</code> gives{" "}
+          <code>"KK"</code>, and extra spaces or lower-case names still work.
+        </p>
+      </Exercise>
+
+      <Recap
+        items={[
+          <>Literals come from the string pool: one shared object per text. <code>new String</code> always makes a fresh object; <code>intern()</code> returns the pool's.</>,
+          <>Compare text with <code>equals()</code> (<code>"lit".equals(x)</code> is null-safe). <code>==</code> only says whether two references share one object.</>,
+          <>String is immutable: <code>final</code> class, <code>private final</code> array, no setters. That makes pooling, security checks, cached hash codes and thread sharing safe.</>,
+          <>String methods return a new String. A bare <code>s.trim();</code> does nothing; keep the result.</>,
+          <><code>+=</code> in a loop copies about <em>n</em>²/2 characters; use one <code>StringBuilder</code>. <code>StringBuffer</code> is the thread-safe twin, rarely needed.</>,
         ]}
       />
     </>
@@ -1264,5 +2250,22 @@ export const CLASSES: Lesson[] = [
       </span>
     ),
     Body: WrappersFinalBody,
+  },
+  {
+    id: "strings",
+    title: "Strings, the Pool & StringBuilder",
+    module: "OOP 1 · Classes & Objects",
+    heading: (
+      <>
+        Strings: the pool, immutability and <code>StringBuilder</code>
+      </>
+    ),
+    lede: "String is the class you use most, and the one with the most interview traps: where literals live, why == lies, why a String never changes, and how to build text fast.",
+    meta: (
+      <span>
+        <b>Level:</b> Beginner → Intermediate
+      </span>
+    ),
+    Body: StringsBody,
   },
 ];

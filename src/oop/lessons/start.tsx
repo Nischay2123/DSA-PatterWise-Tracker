@@ -1,12 +1,13 @@
-import { Box, Callout, Figure, Points, Recap, Svg, T, type Lesson, type Tone } from "../kit";
+import { Box, Callout, Code, Figure, OSTabs, Points, Recap, Svg, T, type Lesson, type Tone } from "../kit";
 import { LESSONS } from "./index";
+import { TRAP_COUNT } from "./interview";
 
 // Card copy per module, keyed by the part of the module name before " · ".
 // Modules not listed fall back to their own name and lesson titles.
 const MODULE_INFO: Record<string, { t: string; d: string }> = {
   "OOP 1": {
     t: "Classes, Objects & Constructors",
-    d: "Why classes exist, what new really does, stack vs heap, this, wrappers, final, garbage collection.",
+    d: "Why classes exist, what new really does, stack vs heap, this, wrappers, final, garbage collection, the String pool and StringBuilder.",
   },
   "OOP 2": {
     t: "Packages, Static & Singleton",
@@ -30,15 +31,15 @@ const MODULE_INFO: Record<string, { t: string; d: string }> = {
   },
   "OOP 7": {
     t: "Collections & Enums",
-    d: "The Collection hierarchy, ArrayList vs Vector, enums as real classes.",
+    d: "Lists, sets and maps, how HashMap works inside, enums as real classes.",
   },
   "Modern Java": {
-    t: "Records, Sealed Classes, Immutability",
+    t: "Records, Sealed, SOLID & Patterns",
     d: "Java 16–21 features and the design habits interviewers look for.",
   },
   Interview: {
     t: "Traps, Q&A, Checklist",
-    d: "40 predict-the-output traps, 30 questions with model answers, and a self-check.",
+    d: `${TRAP_COUNT} predict-the-output traps, interview questions with model answers, a rapid-fire round, and a self-check.`,
   },
 };
 
@@ -99,6 +100,61 @@ function HomeBody() {
         real message.
       </p>
 
+      <h2>Set up Java first</h2>
+      <p>
+        You need a <strong>JDK</strong> (Java Development Kit): the compiler <code>javac</code> plus the <code>java</code>{" "}
+        command that runs programs. Install version 21 or newer; records, sealed classes and pattern switches in the later
+        lessons need 21. The examples here were run on JDK 26, and any version from 21 up prints the same.
+      </p>
+      <OSTabs
+        title="Install a JDK"
+        mac={
+          <>
+            <p>
+              With <a href="https://brew.sh">Homebrew</a>, install the free Eclipse Temurin build. It goes where macOS looks for
+              Java, so nothing else needs setting up:
+            </p>
+            <Code id="jdk-mac" file="Terminal" code={`brew install --cask temurin@21`} />
+            <p>
+              No Homebrew? Download the macOS <code>.pkg</code> installer for JDK 21 from{" "}
+              <a href="https://adoptium.net">adoptium.net</a> and double-click it.
+            </p>
+          </>
+        }
+        windows={
+          <>
+            <p>In PowerShell or Command Prompt, use winget (built into Windows 10 and 11):</p>
+            <Code id="jdk-win" file="terminal" code={`winget install EclipseAdoptium.Temurin.21.JDK`} />
+            <p>
+              Or download the Windows <code>.msi</code> installer for JDK 21 from <a href="https://adoptium.net">adoptium.net</a>.
+              On the "Custom Setup" screen, turn on <strong>Add to PATH</strong> and <strong>Set JAVA_HOME</strong>. Close and
+              reopen the terminal afterwards, so it picks up the new PATH.
+            </p>
+          </>
+        }
+        linux={
+          <>
+            <p>On Ubuntu or Debian (use <code>openjdk-25-jdk</code> instead if your release offers it):</p>
+            <Code id="jdk-linux" file="terminal" code={`sudo apt update
+sudo apt install openjdk-21-jdk`} />
+            <p>
+              On any distribution, <a href="https://sdkman.io">SDKMAN</a> also works: install it from its website, run{" "}
+              <code>sdk list java</code>, and install a Temurin build of 21 or newer with <code>sdk install java</code> followed by
+              the identifier from that list.
+            </p>
+          </>
+        }
+      />
+      <p>Check that it worked. Open a new terminal and run:</p>
+      <Code id="jdk-check" file="terminal" code={`javac -version
+java -version`} />
+      <p>
+        Both should print a version of 21 or more, such as <code>javac 21.0.5</code>. If you see "command not found" (or "not
+        recognized" on Windows), the JDK isn't on your PATH yet: reopen the terminal, or rerun the installer with the PATH
+        option on. To run any example from this course, save it as <code>Main.java</code> and run{" "}
+        <code>java Main.java</code>, or compile first with <code>javac Main.java</code> and then run <code>java Main</code>.
+      </p>
+
       <h2>How to use this course</h2>
       <Points>
         <li>
@@ -117,7 +173,8 @@ function HomeBody() {
           changing, constructor chaining, dispatch) is a stepper. Use Next and Back, or the arrow keys.
         </li>
         <li>
-          <strong>Predict before you read the output.</strong> Every example shows what Java actually printed, so guess first.
+          <strong>Predict before you read the output.</strong> Outputs are hidden until you click "Predict the output, then
+          show it". Decide what Java will print first, then click to check against what it actually printed.
         </li>
         <li>
           <strong>Red boxes are interview traps.</strong> They are the questions interviewers use to separate memorised answers

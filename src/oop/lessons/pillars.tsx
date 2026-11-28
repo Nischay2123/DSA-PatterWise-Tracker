@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Arrow, Box, Callout, Code, Compare, Figure, Hot, L, Points, Recap, Scenario, Side, Step, Stepper, Svg, T, Table, type Lesson, type Tone } from "../kit";
+import { Arrow, Box, Callout, Code, Compare, Deep, Exercise, Figure, Hot, L, Later, Points, Recap, Scenario, Side, Step, Stepper, Svg, T, Table, type Lesson, type Tone } from "../kit";
 
 /* ------------------------------------------------------------------ */
 /* Shared drawing helpers for this module                              */
@@ -137,6 +137,89 @@ class BoxWeight extends Box {
 
 public class Main {
     public static void main(String[] args) { new BoxWeight().show(); }
+}`;
+
+const IHS_CODE = `import java.util.*;
+
+class InstrumentedHashSet extends HashSet<String> {
+    int addCount = 0;                                   // how many items were ever added
+
+    @Override public boolean add(String s) {
+        addCount++;
+        return super.add(s);
+    }
+    @Override public boolean addAll(Collection<? extends String> c) {
+        addCount += c.size();
+        return super.addAll(c);                         // HashSet's addAll calls add() for each item
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        InstrumentedHashSet cities = new InstrumentedHashSet();
+        cities.addAll(List.of("Pune", "Delhi", "Agra"));
+        System.out.println(cities.addCount);            // we added 3 items
+    }
+}`;
+
+const EX_BIKE = `class Vehicle {
+    int wheels;
+    Vehicle(int wheels) { this.wheels = wheels; }
+}
+
+class Bike extends Vehicle {
+    boolean hasCarrier;
+    Bike(boolean hasCarrier) {
+        super(2);                      // a bike always has 2 wheels
+        this.hasCarrier = hasCarrier;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Bike b = new Bike(true);
+        System.out.println(b.wheels + " " + b.hasCarrier);
+    }
+}`;
+
+const EX_CUBE_BAD = `class Box {
+    double l, h, w;
+    Box(double side) { l = h = w = side; }
+}
+
+class Cube extends Box {
+    String label;
+}
+
+public class Main {
+    public static void main(String[] args) { }
+}`;
+
+const EX_CUBE_ERR = `Main.java:6: error: constructor Box in class Box cannot be applied to given types;
+class Cube extends Box {
+^
+  required: double
+  found:    no arguments
+  reason: actual and formal argument lists differ in length`;
+
+const EX_CUBE = `class Box {
+    double l, h, w;
+    Box(double side) { l = h = w = side; }
+}
+
+class Cube extends Box {
+    String label;
+    Cube(double side, String label) {
+        super(side);                   // Box has no Box(), so we must call Box(double)
+        this.label = label;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Cube c = new Cube(3, "dice");
+        System.out.println(c.l + " " + c.h + " " + c.w + " " + c.label);
+    }
 }`;
 
 /** One object being built: its parts (Box part, BoxWeight part, ...) and what has been printed. */
@@ -323,18 +406,27 @@ Box class constructor
         </Step>
       </Stepper>
 
+      <Callout kind="rule" title="Overriding in one line">
+        <p>
+          A child can give its <em>own version</em> of a method it inherits, with the same name and parameters. That is called{" "}
+          <strong>overriding</strong>, and the child's version is an <strong>override</strong>. Writing <code>@Override</code>{" "}
+          above it asks the compiler to check that the parent really has that method.{" "}
+          <Later href="#/oop-java/polymorphism" lesson="Polymorphism">The full rules</Later>
+        </p>
+      </Callout>
+
       <h2>What a child does and doesn't get</h2>
       <Points>
         <li>
-          <strong>Private members</strong> are part of the child object, but the child's code can't touch them. Use the parent's
-          public or protected methods (<code>getL()</code>). Put simply: the subclass <em>includes</em> them but cannot{" "}
-          <em>access</em> them.
+          <strong>Private members</strong> are <em>not</em> inherited. A private field still takes up space inside every child
+          object, because the parent's methods need it. But it is not a member of the child, so the child's code can't name it.
+          Reach it through the parent's public or protected methods (<code>getL()</code>).
         </li>
         <li>
           <strong>Constructors</strong> are never inherited. The child calls them with <code>super(...)</code>.
         </li>
         <li>
-          <strong>Static members</strong> are inherited (accessible) but hidden, not overridden.
+          <strong>Static members</strong> are inherited (accessible), but a static method can't be overridden. A child static method with the same name only <em>hides</em> the parent's.
         </li>
         <li>
           Every class without <code>extends</code> silently extends <code>java.lang.Object</code>. That's not multiple
@@ -378,18 +470,76 @@ Box class constructor
       <Callout kind="warn" title={<>Use inheritance only for a real "is-a"</>}>
         <p>
           A <code>BoxPrice</code> <em>is a</em> weighed box, so <code>extends</code> fits. <code>Car extends Engine</code> is
-          wrong: a car <em>has</em> an engine. That's composition (OOP 5). GeeksforGeeks' interview list also notes the costs of
-          inheritance: tight coupling between parent and child, and a fragile hierarchy when the parent changes.
+          wrong: a car <em>has</em> an engine. That's{" "}
+          <Later href="#/oop-java/composition" lesson="Composition & Relationships">composition (one object holding another as a field)</Later>.
+        </p>
+        <p>
+          Inheritance also ties the child tightly to the parent's <em>insides</em>. If the parent changes how it works, a child
+          that used to be correct can break. This is called the <strong>fragile base class</strong> problem.
         </p>
       </Callout>
+
+      <Deep title="Fragile base class: a set that counts twice">
+        <p>
+          We want a set of cities that also counts how many cities were ever added. We extend <code>HashSet</code> and bump a
+          counter in both <code>add</code> and <code>addAll</code>. (The <code>&lt;String&gt;</code> means "a set of
+          Strings";{" "}
+          <Later href="#/oop-java/generics" lesson="Generics & a Custom ArrayList">generics</Later> explain the angle brackets.)
+        </p>
+        <Code id="ihs" code={IHS_CODE} hl="11-12" output={`6`} />
+        <p>
+          We added 3 cities, but the count says 6. <code>HashSet</code>'s own <code>addAll</code> (which <L code="ihs" line={12} />{" "}
+          calls) adds each item by calling <code>add()</code>. That is <em>our</em> overridden <code>add</code> on{" "}
+          <L code="ihs" line={6} />, so every city is counted twice.
+        </p>
+        <p>
+          Nothing in <code>HashSet</code>'s public API says <code>addAll</code> uses <code>add</code>. That's an internal
+          detail, and a future version could change it. The fix is to stop extending: keep a <code>HashSet</code> as a private
+          field and pass calls to it. That is{" "}
+          <Later href="#/oop-java/composition" lesson="Composition & Relationships">composition</Later>.
+        </p>
+      </Deep>
+
+      <Exercise
+        title="Write it · a Bike is a Vehicle"
+        hint={<>The child's constructor should call <code>super(2)</code> as its first line.</>}
+        solution={<Code id="ex-bike" code={EX_BIKE} hl="9" output={`2 true`} />}
+      >
+        <p>
+          Write <code>Vehicle</code> with an <code>int wheels</code> field and a constructor <code>Vehicle(int wheels)</code>.
+          Then write <code>Bike extends Vehicle</code> with a <code>boolean hasCarrier</code> field. <code>Bike(boolean
+          hasCarrier)</code> should always give the bike 2 wheels. Print both fields of <code>new Bike(true)</code>.
+        </p>
+      </Exercise>
+      <Exercise
+        title="Write it · fix the Cube"
+        hint={<>Which constructor does Java call for you when a child doesn't write <code>super(...)</code>? Does <code>Box</code> have it?</>}
+        solution={
+          <>
+            <p>
+              Without a constructor, <code>Cube</code> gets a default one that calls <code>super()</code>. <code>Box</code> has
+              no <code>Box()</code>, so it fails:
+            </p>
+            <Code id="ex-cube-bad" code={EX_CUBE_BAD} outputKind="compile" output={EX_CUBE_ERR} />
+            <p>Give <code>Cube</code> a constructor that calls <code>Box(double)</code> itself:</p>
+            <Code id="ex-cube" code={EX_CUBE} hl="8-11" output={`3.0 3.0 3.0 dice`} />
+          </>
+        }
+      >
+        <p>
+          This doesn't compile. Find out why, then give <code>Cube</code> a constructor <code>Cube(double side, String
+          label)</code> so that <code>new Cube(3, "dice")</code> works.
+        </p>
+        <Code id="ex-cube-task" code={EX_CUBE_BAD} />
+      </Exercise>
 
       <Recap
         items={[
           <>
-            <code>extends</code> gives the child every field and method of the parent. Add only what is new.
+            <code>extends</code> gives the child the parent's non-private fields and methods. Add only what is new.
           </>,
           <>The parent part of an object is built first. A child calls the parent constructor with <code>super(...)</code>, or Java inserts <code>super()</code>.</>,
-          <>Private members are inside the child object but not accessible to child code. Constructors are not inherited.</>,
+          <>Private members and constructors are not inherited. A private field still sits inside the child object, but only the parent's code can name it.</>,
           <>Single, multilevel and hierarchical work with classes. Multiple and hybrid need interfaces.</>,
           <>Inherit only for a true "is-a". "Has-a" is composition.</>,
         ]}
@@ -423,11 +573,58 @@ public class Main {
     public static void main(String[] args) {
         Box box = new BoxWeight(2, 3, 4, 8);   // parent reference, child object
         System.out.println(box.w);             // Box declares w
-        System.out.println(box.describe());    // BoxWeight's version runs
+        System.out.println(box.describe());    // which describe() runs?
         // box.weight; box.shippingCost();     // compile errors: Box declares neither
 
         if (box instanceof BoxWeight bw) {     // check the real object, then use it
             System.out.println(bw.shippingCost());
+        }
+    }
+}`;
+
+const EX_WEIGHT = `class Box {
+    double l, h, w;
+    Box(double l, double h, double w) { this.l = l; this.h = h; this.w = w; }
+}
+
+class BoxWeight extends Box {
+    double weight;
+    BoxWeight(double l, double h, double w, double weight) { super(l, h, w); this.weight = weight; }
+}
+
+public class Main {
+    static double totalWeight(Box[] parcels) {
+        double sum = 0;
+        for (Box p : parcels) {
+            if (p instanceof BoxWeight bw) {   // only weighed parcels have a weight
+                sum += bw.weight;
+            }
+        }
+        return sum;
+    }
+
+    public static void main(String[] args) {
+        Box[] parcels = { new Box(1, 1, 1), new BoxWeight(2, 3, 4, 8), new BoxWeight(1, 2, 3, 2.5) };
+        System.out.println(totalWeight(parcels));
+    }
+}`;
+
+const EX_DOG = `class Animal {
+    String sound() { return "..."; }
+}
+
+class Dog extends Animal {
+    @Override String sound() { return "Woof"; }
+    String fetch() { return "fetched the ball"; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Animal a = new Dog();
+        System.out.println(a.sound());       // which sound() runs?
+        // a.fetch();                        // compile error: Animal has no fetch()
+        if (a instanceof Dog d) {
+            System.out.println(d.fetch());
         }
     }
 }`;
@@ -515,7 +712,13 @@ box of volume 24.0, 8.0kg
         Read it against the picture. <L line={20} /> makes a <code>BoxWeight</code> but keeps it in a <code>Box</code> variable.{" "}
         <L line={21} /> works because <code>Box</code> declares <code>w</code>. <L line={22} /> compiles because <code>Box</code>{" "}
         declares <code>describe()</code>, yet it prints the weight, because the object is a <code>BoxWeight</code> and its
-        override on <L line={14} /> runs. <L line={23} /> would not compile: <code>Box</code> has no <code>weight</code>.
+        override (its own version, marked <code>@Override</code>) on <L line={14} /> runs. <L line={23} /> would not compile:{" "}
+        <code>Box</code> has no <code>weight</code>.
+      </p>
+      <p>
+        <L line={25} /> asks "is the real object a <code>BoxWeight</code>?" If yes, <code>bw</code> is a new{" "}
+        <code>BoxWeight</code> variable pointing at the same object, and it exists only where the check is true (inside the{" "}
+        <code>if</code>). This short form is called <strong>pattern matching for instanceof</strong> (Java 16).
       </p>
 
       <h2>What happens on each call</h2>
@@ -530,7 +733,7 @@ box of volume 24.0, 8.0kg
         <Step line="5,22" caption={<><code>box.describe()</code>: the compiler asks "does <strong>Box</strong> declare <code>describe()</code>?" Yes, so it compiles.</>}>
           <Lanes active="compile" verdict="✓ compiles" tone="green" />
         </Step>
-        <Step line="14,22" caption={<>At runtime the JVM looks at the <strong>actual object</strong>, a BoxWeight, and runs its override. This is dynamic method dispatch.</>}>
+        <Step line="14,22" caption={<>At runtime the JVM looks at the <strong>actual object</strong>, a BoxWeight, and runs its override. This is called <Later href="#/oop-java/polymorphism" lesson="Polymorphism">dynamic method dispatch (the JVM picks the method body from the real object)</Later>.</>}>
           <Lanes active="run" verdict="runs BoxWeight.describe()" tone="green" />
         </Step>
         <Step line="23" caption={<><code>box.shippingCost()</code>: the compiler asks Box again. Box has no such method, so it stops here. The object never gets asked.</>}>
@@ -582,6 +785,30 @@ box of volume 24.0, 8.0kg
           interface, swap the implementation later.
         </li>
       </Points>
+
+      <Exercise
+        title="Write it · total weight at the counter"
+        hint={<>Loop over the array. Only a <code>BoxWeight</code> has <code>weight</code>, so check with <code>instanceof</code> first.</>}
+        solution={<Code id="ex-weight" code={EX_WEIGHT} hl="15-17" output={`10.5`} />}
+      >
+        <p>
+          Using the <code>Box</code> and <code>BoxWeight</code> classes from this lesson, write{" "}
+          <code>static double totalWeight(Box[] parcels)</code>. It adds up the weight of the weighed parcels and skips plain
+          boxes. Test it on one plain box and two weighed parcels of 8 kg and 2.5 kg.
+        </p>
+      </Exercise>
+      <Exercise
+        title="Write it · Animal and Dog"
+        hint={<>Which lines does the compiler check against <code>Animal</code>? Which version runs at runtime?</>}
+        solution={<Code id="ex-dog" code={EX_DOG} hl="12-13,15-16" output={`Woof\nfetched the ball`} />}
+      >
+        <p>
+          Write <code>Animal</code> with <code>String sound()</code> returning <code>"..."</code>, and <code>Dog extends
+          Animal</code> that overrides <code>sound()</code> to return <code>"Woof"</code> and adds <code>String fetch()</code>.
+          In <code>main</code>, store a <code>Dog</code> in an <code>Animal</code> variable, print its sound, then call{" "}
+          <code>fetch()</code> safely.
+        </p>
+      </Exercise>
 
       <Recap
         items={[
@@ -659,6 +886,53 @@ public class Main {
         new BoxWeight();
         System.out.println("-- next parcel --");
         new BoxWeight();
+    }
+}`;
+
+const EX_ORDER = `class A {
+    static { System.out.println("A static"); }
+    A() { System.out.println("A constructor"); }
+}
+class B extends A {
+    static { System.out.println("B static"); }
+    B() { System.out.println("B constructor"); }
+}
+class C extends B {
+    static { System.out.println("C static"); }
+    C() { System.out.println("C constructor"); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        new C();
+        new C();
+    }
+}`;
+
+const EX_COLOR = `class Box {
+    double l, h, w;
+    Box(double l, double h, double w) { this.l = l; this.h = h; this.w = w; }
+    String info() { return "Box " + l + "x" + h + "x" + w; }
+}
+
+class BoxWeight extends Box {
+    double weight;
+    BoxWeight(double l, double h, double w, double weight) { super(l, h, w); this.weight = weight; }
+    @Override String info() { return super.info() + ", " + weight + "kg"; }
+}
+
+class BoxColor extends BoxWeight {
+    String color;
+    BoxColor(double l, double h, double w, double weight, String color) {
+        super(l, h, w, weight);
+        this.color = color;
+    }
+    @Override String info() { return super.info() + ", wrapped in " + color; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(new BoxColor(2, 3, 4, 8, "red").info());
     }
 }`;
 
@@ -822,7 +1096,7 @@ Box 2.0x3.0x4.0, 8.0kg, Rs 400.0`}
         the console.
       </p>
       <Stepper code="ord" after={<Code id="ord" code={ORDER_CODE} hl="5,17" output={ORDER_OUT.join("\n")} />}>
-        <Step line="2,22" caption={<><L code="ord" line={22} /> is the first use of <code>BoxWeight</code>, so the JVM loads both classes, parent first. Box's static block runs.</>}>
+        <Step line="2,22" caption={<><L code="ord" line={22} /> is the first use of <code>BoxWeight</code>, so the JVM <em>initialises</em> both classes, parent first. Initialising a class means running its static field setters and static blocks. Box's static block runs.</>}>
           <Order active={1} out={ORDER_OUT.slice(0, 1)} />
         </Step>
         <Step line="10" caption={<>Then the child's static block. Static work happens once per class, not once per object.</>}>
@@ -872,6 +1146,52 @@ Box 2.0x3.0x4.0, 8.0kg, Rs 400.0`}
           <code>this</code>. For interviews, give the classic rule and mention the change.
         </p>
       </Callout>
+      <Deep title="Loading vs initialising a class">
+        <p>
+          Static blocks run when a class is <strong>initialised</strong>, not when it is loaded. Loading only reads the{" "}
+          <code>.class</code> file into memory, and the JVM may do it early. Initialisation happens on first real use: the first{" "}
+          <code>new</code>, the first static method call, or the first read or write of a static field (compile-time
+          constants excepted). A parent is always initialised before its child.
+        </p>
+      </Deep>
+
+      <Exercise
+        title="Write it · three generations"
+        hint={<>Static blocks: once per class, parent first. Constructors: once per object, parent first.</>}
+        solution={
+          <Code
+            id="ex-order"
+            code={EX_ORDER}
+            hl="16-17"
+            output={`A static
+B static
+C static
+A constructor
+B constructor
+C constructor
+A constructor
+B constructor
+C constructor`}
+          />
+        }
+      >
+        <p>
+          Write classes <code>A</code>, <code>B extends A</code> and <code>C extends B</code>. Give each a static block and a
+          no-arg constructor that print the class name. In <code>main</code>, create two <code>C</code> objects. Write down the
+          nine lines you expect <em>before</em> you run it.
+        </p>
+      </Exercise>
+      <Exercise
+        title="Write it · describe the gift wrap"
+        hint={<>Start the string with <code>super.info()</code>, then append your own part.</>}
+        solution={<Code id="ex-color" code={EX_COLOR} hl="19" output={`Box 2.0x3.0x4.0, 8.0kg, wrapped in red`} />}
+      >
+        <p>
+          Add <code>BoxColor extends BoxWeight</code> to this lesson's <code>Box</code>/<code>BoxWeight</code> pair, with a{" "}
+          <code>String color</code>. Override <code>info()</code> so that <code>new BoxColor(2, 3, 4, 8, "red").info()</code>{" "}
+          returns <code>Box 2.0x3.0x4.0, 8.0kg, wrapped in red</code>. Don't repeat any code from the parents.
+        </p>
+      </Exercise>
 
       <Recap
         items={[
@@ -970,30 +1290,112 @@ public class Main {
 }`;
 
 const LADDER: [string, string][] = [
-  ["1 Exact", "int → int"],
-  ["2 Widening", "int → long → double"],
-  ["3 Boxing", "int → Integer"],
-  ["4 Varargs", "int..."],
+  ["Phase 1", "exact or widening only"],
+  ["Phase 2", "+ boxing (int → Integer)"],
+  ["Phase 3", "+ varargs (int...)"],
 ];
 
-/** The overload-resolution ladder. Each rung gets a tone; `verdict` is written under rung `at` (0-3). */
+/** The three overload-resolution phases. Each phase gets a tone; `verdict` is written under phase `at` (0-2). */
 function Ladder({ tones, verdict, at, good }: { tones: Tone[]; verdict?: string; at?: number; good?: boolean }) {
   return (
-    <Svg w={640} h={verdict ? 104 : 74} label="Overload resolution order">
+    <Svg w={640} h={verdict ? 104 : 74} label="Overload resolution phases">
       {LADDER.map(([t, s], i) => (
         <g key={i}>
-          <Box x={6 + i * 164} y={12} w={140} h={50} rx={8} tone={tones[i]} title={t} sub={[s]} />
-          {i < 3 && <Arrow from={[148 + i * 164, 37]} to={[168 + i * 164, 37]} tone="accent" head="accent" />}
+          <Box x={6 + i * 214} y={12} w={190} h={50} rx={8} tone={tones[i]} title={t} sub={[s]} />
+          {i < 2 && <Arrow from={[198 + i * 214, 37]} to={[218 + i * 214, 37]} tone="accent" head="accent" />}
         </g>
       ))}
       {verdict && at !== undefined && (
-        <T x={76 + at * 164} y={90} kind={good ? "g" : "r"}>
+        <T x={101 + at * 214} y={90} kind={good ? "g" : "r"}>
           {verdict}
         </T>
       )}
     </Svg>
   );
 }
+
+const NULL_CODE = `public class Main {
+    static void print(Object o) { System.out.println("Object version"); }
+    static void print(String s) { System.out.println("String version"); }
+
+    public static void main(String[] args) {
+        print(null);       // null fits both: String is more specific
+        print(42);         // an int is not a String: only print(Object) applies
+    }
+}`;
+
+const AMB_CODE = `public class Main {
+    static void f(int a, long b) { System.out.println("int, long"); }
+    static void f(long a, int b) { System.out.println("long, int"); }
+
+    public static void main(String[] args) {
+        f(1, 1);
+    }
+}`;
+
+const TWO_STEP_CODE = `class Box {
+    void ship(Object to) { System.out.println("Box.ship(Object)"); }
+    void ship(String to) { System.out.println("Box.ship(String)"); }
+}
+class BoxWeight extends Box {
+    @Override void ship(Object to) { System.out.println("BoxWeight.ship(Object)"); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Box b = new BoxWeight();
+        Object city = "Pune";        // holds a String, but its declared type is Object
+        b.ship(city);                // step 1 (compiler): ship(Object)  step 2 (JVM): BoxWeight's body
+        b.ship("Pune");              // step 1: ship(String)  step 2: BoxWeight has none, Box's runs
+    }
+}`;
+
+const EX_AREA = `public class Main {
+    static int area(int side)          { return side * side; }
+    static int area(int l, int w)      { return l * w; }
+    static double area(double radius)  { return 3.14 * radius * radius; }
+
+    public static void main(String[] args) {
+        System.out.println(area(4));
+        System.out.println(area(4, 5));
+        System.out.println(area(2.0));
+    }
+}`;
+
+const EX_SHAPES = `class Shape {
+    double area() { return 0; }
+}
+class Square extends Shape {
+    double side;
+    Square(double side) { this.side = side; }
+    @Override double area() { return side * side; }
+}
+class Rect extends Shape {
+    double l, w;
+    Rect(double l, double w) { this.l = l; this.w = w; }
+    @Override double area() { return l * w; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Shape[] shapes = { new Square(3), new Rect(2, 5), new Square(1) };
+        double total = 0;
+        for (Shape s : shapes) total += s.area();   // the right area() for each shape
+        System.out.println(total);
+    }
+}`;
+
+const EX_PAY = `public class Main {
+    static void pay(long amount)    { System.out.println("long"); }
+    static void pay(Integer amount) { System.out.println("Integer"); }
+    static void pay(Object amount)  { System.out.println("Object"); }
+
+    public static void main(String[] args) {
+        pay(5);        // int
+        pay('a');      // char
+        pay("5");      // String
+    }
+}`;
 
 const DISPATCH_SUB: Record<Cls, string[]> = {
   Box: ["describe()"],
@@ -1077,26 +1479,55 @@ long version`}
 
       <h3>How the compiler picks an overload</h3>
       <p>
-        When there is no exact match, the compiler tries three more phases in a fixed order and stops at the first that works.
-        Phase 2 is often called "type promotion".
+        The compiler looks for a match in three phases and stops at the first phase that finds one. Each phase allows one more
+        kind of conversion. <strong>Widening</strong> means moving to a bigger primitive type (<code>int</code> to{" "}
+        <code>long</code>). <strong>Boxing</strong> means wrapping a primitive in its class (<code>int</code> to{" "}
+        <code>Integer</code>).
       </p>
       <Stepper code="ovs" after={<Code id="ovs" code={OVERLOAD_CODE} />}>
         <Step line="5-7,13" caption={<><code>label(7)</code>: the argument is an <code>int</code>. The candidates are the three <code>label</code> methods.</>}>
-          <Ladder tones={["plain", "plain", "plain", "plain"]} />
+          <Ladder tones={["plain", "plain", "plain"]} />
         </Step>
-        <Step line="13" caption={<>Phase 1, exact match: is there a <code>label(int)</code>? No.</>}>
-          <Ladder tones={["red", "plain", "plain", "plain"]} verdict="✗ no label(int)" at={0} />
+        <Step line="5,13" caption={<>Phase 1 allows an exact match or widening, but no boxing and no varargs. There is no <code>label(int)</code>, but an <code>int</code> widens to a <code>long</code>, so <code>label(long)</code> matches. The search stops. Output: <code>long version</code>.</>}>
+          <Ladder tones={["green", "plain", "plain"]} verdict="✓ label(long)" at={0} good />
         </Step>
-        <Step line="5,13" caption={<>Phase 2, widening: an <code>int</code> fits in a <code>long</code>, so <code>label(long)</code> matches. The search stops. Output: <code>long version</code>.</>}>
-          <Ladder tones={["red", "green", "plain", "plain"]} verdict="✓ label(long)" at={1} good />
+        <Step line="6,13" caption={<>Delete <L code="ovs" line={5} /> and compile again: phase 1 finds nothing. Phase 2 also allows boxing, so <code>7</code> becomes an <code>Integer</code>. Output: <code>Integer version</code>.</>}>
+          <Ladder tones={["red", "green", "plain"]} verdict="✓ label(Integer)" at={1} good />
         </Step>
-        <Step line="6,13" caption={<>Delete <L code="ovs" line={5} /> and compile again: phase 2 finds nothing, phase 3 boxes <code>7</code> into an <code>Integer</code>. Output: <code>Integer version</code>.</>}>
-          <Ladder tones={["red", "red", "green", "plain"]} verdict="✓ label(Integer)" at={2} good />
-        </Step>
-        <Step line="7,13" caption={<>Delete <L code="ovs" line={6} /> too: varargs is the last resort. Output: <code>varargs version</code>.</>}>
-          <Ladder tones={["red", "red", "red", "green"]} verdict="✓ label(int...)" at={3} good />
+        <Step line="7,13" caption={<>Delete <L code="ovs" line={6} /> too: only phase 3 allows varargs, so it is the last resort. Output: <code>varargs version</code>.</>}>
+          <Ladder tones={["red", "red", "green"]} verdict="✓ label(int...)" at={2} good />
         </Step>
       </Stepper>
+
+      <h3>Two matches in one phase: the most specific wins</h3>
+      <p>
+        Sometimes one phase finds several methods. Then the compiler picks the <strong>most specific</strong> one. Method A is
+        more specific than method B if anything you could pass to A, you could also pass to B. <code>print(String)</code> is
+        more specific than <code>print(Object)</code>, because every <code>String</code> is an <code>Object</code>.
+      </p>
+      <Code id="nul" code={NULL_CODE} hl="6" output={`String version\nObject version`} />
+      <p>
+        <code>null</code> on <L code="nul" line={6} /> can be a <code>String</code> or an <code>Object</code>, so both methods
+        match. The more specific <code>print(String)</code> wins. On <L code="nul" line={7} />, <code>42</code> can't be a{" "}
+        <code>String</code>, so only <code>print(Object)</code> is left (after boxing <code>42</code> to an{" "}
+        <code>Integer</code> in phase 2).
+      </p>
+      <p>If no method is more specific than all the others, the call is ambiguous and won't compile:</p>
+      <Code
+        id="amb"
+        code={AMB_CODE}
+        hl="6"
+        outputKind="compile"
+        output={`Main.java:6: error: reference to f is ambiguous
+        f(1, 1);
+        ^
+  both method f(int,long) in Main and method f(long,int) in Main match`}
+      />
+      <p>
+        Both methods match in phase 1 with one widening each. For <code>f(int, long)</code> to be more specific, its second
+        parameter (a <code>long</code>) would have to fit into <code>f(long, int)</code>'s <code>int</code>. It doesn't, and the
+        same fails the other way round. Writing <code>f(1, 1L)</code> leaves only one match and fixes it.
+      </p>
 
       <h2>Overriding and dynamic method dispatch</h2>
       <p>
@@ -1137,9 +1568,7 @@ BoxWeight 8.0kg`}
       </Stepper>
       <p>
         The loop on <L code="disp" line="26-28" /> never checks types with <code>if</code>/<code>else</code>. Add a{" "}
-        <code>BoxFragile</code> tomorrow and the loop doesn't change. The Notion notes make the same point with a{" "}
-        <code>Payment</code> parameter: UPI, card, PayPal and Bitcoin all work through one{" "}
-        <code>processPayment(Payment p)</code>.
+        <code>BoxFragile</code> tomorrow and the loop doesn't change.
       </p>
       <Callout kind="tip" title={<><code>@Override</code></>}>
         <p>
@@ -1155,7 +1584,11 @@ BoxWeight 8.0kg`}
           doesn't compile.
         </li>
         <li>
-          An override can't throw broader <em>checked</em> exceptions than the parent method declares.
+          An override can't throw broader{" "}
+          <Later href="#/oop-java/exceptions" lesson="Exceptions">
+            <em>checked</em> exceptions (errors the compiler makes you handle or declare with <code>throws</code>)
+          </Later>{" "}
+          than the parent method declares.
         </li>
         <li>
           The return type may be a subtype (covariant return): if the parent returns <code>Box</code>, the child may return{" "}
@@ -1192,36 +1625,97 @@ BoxWeight`}
         even though the object is a <code>BoxWeight</code>. <L code="rules" line={7} /> narrows the return type from{" "}
         <code>Box</code> to <code>BoxWeight</code>, which is allowed.
       </p>
-      <Callout kind="modern" title="Older Java vs. modern Java">
+      <Callout kind="trap" title="Trap · static methods are hidden, not overridden">
         <p>
-          Many notes say that for static methods "the parent version will run always". More precisely, the version is chosen by
-          the <em>reference or class name</em>: <code>BoxWeight.greeting()</code> runs the child's. That's method hiding. Older
-          advice also says <code>final</code> methods are faster because they can be inlined. Today's JIT inlines non-final
-          methods too, so use <code>final</code> as a design decision, not a speed trick.
+          For a static method, the version is chosen by the <em>declared type or class name</em>, never by the object.{" "}
+          <code>b.greeting()</code> runs <code>Box</code>'s because <code>b</code> is declared as <code>Box</code>;{" "}
+          <code>BoxWeight.greeting()</code> runs the child's. This is called <strong>method hiding</strong>.
         </p>
       </Callout>
 
-      <h2>
-        <code>final</code> and binding
-      </h2>
+      <h2>When is each call decided?</h2>
+      <p>
+        "Overloading is compile time, overriding is runtime" is a good first answer, but a call actually goes through{" "}
+        <strong>two steps</strong>:
+      </p>
       <Points>
         <li>
-          <strong>Early (static) binding</strong>, decided at compile time: overloaded methods, and <code>static</code>,{" "}
-          <code>private</code> and <code>final</code> methods, plus all field access.
+          <strong>Step 1, compiler:</strong> it picks the method <em>signature</em> (name + parameter types), using only the
+          declared types of the reference and the arguments. This is where overloading is settled.
         </li>
         <li>
-          <strong>Late (dynamic) binding</strong>, decided at runtime: overridden instance methods.
-        </li>
-        <li>
-          A <code>final</code> class can't be extended, which makes all its methods effectively final. <code>abstract</code> and{" "}
-          <code>final</code> together on a class is illegal.
+          <strong>Step 2, JVM:</strong> for an instance method that can be overridden, it picks the <em>body</em> for that
+          signature from the real object's class. This is dynamic dispatch.
         </li>
       </Points>
+      <Code id="two" code={TWO_STEP_CODE} hl="13-14" output={`BoxWeight.ship(Object)\nBox.ship(String)`} />
+      <p>
+        On <L code="two" line={13} />, <code>city</code> really holds a String, but its declared type is <code>Object</code>, so
+        step 1 picks <code>ship(Object)</code>. Step 2 sees a <code>BoxWeight</code> object and runs its override. On{" "}
+        <L code="two" line={14} />, step 1 picks <code>ship(String)</code>; <code>BoxWeight</code> doesn't override that one, so{" "}
+        <code>Box</code>'s body runs.
+      </p>
+      <p>
+        <code>static</code>, <code>private</code> and <code>final</code> methods can't be overridden, so step 2 has only one
+        choice and the compiler fixes the body too. Fields are also chosen by the declared type. These are called{" "}
+        <strong>early (static) binding</strong>; overridden instance methods use <strong>late (dynamic) binding</strong>.
+      </p>
+      <Deep title={<><code>final</code> classes and speed</>}>
+        <p>
+          A <code>final</code> class can't be extended, which makes all its methods effectively final. <code>abstract</code> and{" "}
+          <code>final</code> together on a class is illegal. Older advice says <code>final</code> methods are faster because
+          they can be inlined. Today's JIT compiler inlines non-final methods too, so use <code>final</code> as a design
+          decision, not a speed trick.
+        </p>
+      </Deep>
+
+      <Exercise
+        title="Write it · area overloads"
+        hint={<>Three methods, all named <code>area</code>. They must differ in the number or types of parameters.</>}
+        solution={<Code id="ex-area" code={EX_AREA} hl="2-4" output={`16\n20\n12.56`} />}
+      >
+        <p>
+          Write three static <code>area</code> methods: one for a square (<code>int side</code>), one for a rectangle (
+          <code>int l, int w</code>) and one for a circle (<code>double radius</code>, use 3.14). Call each and print the
+          results for 4, (4, 5) and 2.0.
+        </p>
+      </Exercise>
+      <Exercise
+        title="Write it · one loop, many shapes"
+        hint={<>Give the parent a default <code>area()</code> and override it in each child. The loop variable's type is the parent.</>}
+        solution={<Code id="ex-shapes" code={EX_SHAPES} hl="19" output={`20.0`} />}
+      >
+        <p>
+          Write <code>Shape</code> with <code>double area()</code> returning 0, and two children, <code>Square</code> and{" "}
+          <code>Rect</code>, that override it. Put a 3×3 square, a 2×5 rectangle and a 1×1 square in a <code>Shape[]</code>, and
+          add up their areas in one loop without any <code>if</code>.
+        </p>
+      </Exercise>
+      <Exercise
+        title="Write it · predict the overload"
+        hint={<>A <code>char</code> widens to <code>long</code> in phase 1. A <code>String</code> is neither a <code>long</code> nor an <code>Integer</code>.</>}
+        solution={
+          <>
+            <Code id="ex-pay" code={EX_PAY} output={`long\nlong\nObject`} />
+            <p>
+              <code>5</code> and <code>'a'</code> both widen to <code>long</code> in phase 1, so boxing is never tried.{" "}
+              <code>"5"</code> only fits <code>Object</code>.
+            </p>
+          </>
+        }
+      >
+        <p>
+          Write <code>pay(long)</code>, <code>pay(Integer)</code> and <code>pay(Object)</code>, each printing its parameter type.
+          Before running, write down what <code>pay(5)</code>, <code>pay('a')</code> and <code>pay("5")</code> print. Then run it
+          and check.
+        </p>
+      </Exercise>
 
       <Recap
         items={[
           <>Overloading = same name, different parameters, chosen by the compiler. Overriding = same signature in a child, chosen by the JVM.</>,
-          <>Overload resolution order: exact, widening, boxing, varargs. The first phase that matches wins.</>,
+          <>Overload resolution: phase 1 (exact or widening), phase 2 (+ boxing), phase 3 (+ varargs). The first phase with a match wins; inside it, the most specific method wins, or the call is ambiguous.</>,
+          <>A call is decided in two steps: the compiler fixes the signature from declared types, then the JVM picks the body from the real object.</>,
           <>Dispatch starts at the object's class and walks up until it finds the method.</>,
           <>Overrides may widen access and narrow the return type, never the reverse. Static methods are hidden, not overridden.</>,
         ]}
@@ -1235,66 +1729,147 @@ BoxWeight`}
 /* ------------------------------------------------------------------ */
 
 const BANK_CODE = `class BankAccount {
-    private double balance;              // nobody outside can set this directly
-    private final String pin;            // no getter at all, on purpose
+    private long balancePaise;               // money in paise (Rs 1 = 100 paise): exact, unlike double
 
-    BankAccount(double opening, String pin) {
-        if (opening < 0) throw new IllegalArgumentException("opening balance can't be negative");
-        this.balance = opening;
-        this.pin = pin;
+    BankAccount(long openingPaise) {
+        if (openingPaise < 0) throw new IllegalArgumentException("opening balance can't be negative");
+        this.balancePaise = openingPaise;
     }
 
-    public double getBalance() { return balance; }
+    public long getBalancePaise() { return balancePaise; }
 
-    public void deposit(double amount) {
-        if (amount <= 0) throw new IllegalArgumentException("deposit must be positive");
-        balance += amount;
+    public void deposit(long paise) {
+        if (paise <= 0) throw new IllegalArgumentException("deposit must be positive");
+        balancePaise += paise;
     }
 
-    public boolean withdraw(double amount, String pin) {
-        if (!this.pin.equals(pin) || amount <= 0 || amount > balance) return false;
-        balance -= amount;
-        return true;
+    public void withdraw(long paise) {
+        if (paise <= 0) throw new IllegalArgumentException("withdrawal must be positive");
+        if (paise > balancePaise) throw new IllegalArgumentException("not enough money");
+        balancePaise -= paise;
     }
 }
 
 public class Main {
     public static void main(String[] args) {
-        BankAccount acc = new BankAccount(1000, "4321");
-        acc.deposit(500);
-        System.out.println(acc.withdraw(200, "0000"));    // wrong PIN
-        System.out.println(acc.withdraw(-50, "4321"));    // negative amount is rejected
-        System.out.println(acc.withdraw(200, "4321"));
-        System.out.println(acc.getBalance());
-        // acc.balance = -5000;   // compile error: balance is private
+        BankAccount acc = new BankAccount(100_000);     // Rs 1000
+        acc.deposit(50_000);                            // + Rs 500
+        try {
+            acc.withdraw(-5_000);                       // negative amount
+        } catch (IllegalArgumentException e) {
+            System.out.println("refused: " + e.getMessage());
+        }
+        try {
+            acc.withdraw(900_000);                      // Rs 9000: more than the balance
+        } catch (IllegalArgumentException e) {
+            System.out.println("refused: " + e.getMessage());
+        }
+        acc.withdraw(20_000);                           // Rs 200
+        System.out.println(acc.getBalancePaise());      // paise left
+        // acc.balancePaise = -5000;   // compile error: balancePaise is private
     }
 }`;
 
 const BANK_BAD_CODE = `class BankAccount {
-    private double balance = 1500;
-    public boolean withdraw(double amount) {
-        if (amount <= balance) { balance -= amount; return true; }   // only one check
-        return false;
+    private long balancePaise = 150_000;
+    public void withdraw(long paise) {
+        if (paise > balancePaise) throw new IllegalArgumentException("not enough money");
+        balancePaise -= paise;                          // only one check
     }
-    public double getBalance() { return balance; }
+    public long getBalancePaise() { return balancePaise; }
 }
 
 public class Main {
     public static void main(String[] args) {
         BankAccount acc = new BankAccount();
-        acc.withdraw(-500);
-        System.out.println(acc.getBalance());
+        acc.withdraw(-50_000);
+        System.out.println(acc.getBalancePaise());
     }
 }`;
 
 const BANK_ERR_CODE = `class BankAccount {
-    private double balance;
+    private long balancePaise;
 }
 
 public class Main {
     public static void main(String[] args) {
         BankAccount acc = new BankAccount();
-        acc.balance = -5000;
+        acc.balancePaise = -5000;
+    }
+}`;
+
+const DOUBLE_CODE = `public class Main {
+    public static void main(String[] args) {
+        System.out.println(0.1 + 0.2);
+        long paise = 10 + 20;
+        System.out.println(paise);
+    }
+}`;
+
+const EX_THERMO = `class Thermostat {
+    private int targetC = 24;
+
+    public int getTargetC() { return targetC; }
+
+    public void setTargetC(int c) {
+        if (c < 16 || c > 30) throw new IllegalArgumentException("target must be 16 to 30, got " + c);
+        targetC = c;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Thermostat t = new Thermostat();
+        t.setTargetC(20);
+        System.out.println(t.getTargetC());
+        try {
+            t.setTargetC(5);
+        } catch (IllegalArgumentException e) {
+            System.out.println("refused: " + e.getMessage());
+        }
+        System.out.println(t.getTargetC());
+    }
+}`;
+
+const EX_TRANSFER = `class BankAccount {
+    private long balancePaise;
+
+    BankAccount(long openingPaise) {
+        if (openingPaise < 0) throw new IllegalArgumentException("opening balance can't be negative");
+        this.balancePaise = openingPaise;
+    }
+
+    public long getBalancePaise() { return balancePaise; }
+
+    public void deposit(long paise) {
+        if (paise <= 0) throw new IllegalArgumentException("deposit must be positive");
+        balancePaise += paise;
+    }
+
+    public void withdraw(long paise) {
+        if (paise <= 0) throw new IllegalArgumentException("withdrawal must be positive");
+        if (paise > balancePaise) throw new IllegalArgumentException("not enough money");
+        balancePaise -= paise;
+    }
+
+    public void transferTo(BankAccount other, long paise) {
+        withdraw(paise);          // throws first if the amount is bad: nothing has moved yet
+        other.deposit(paise);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        BankAccount shop = new BankAccount(100_000);
+        BankAccount supplier = new BankAccount(0);
+        shop.transferTo(supplier, 30_000);
+        System.out.println(shop.getBalancePaise() + " " + supplier.getBalancePaise());
+        try {
+            shop.transferTo(supplier, 500_000);
+        } catch (IllegalArgumentException e) {
+            System.out.println("refused: " + e.getMessage());
+        }
+        System.out.println(shop.getBalancePaise() + " " + supplier.getBalancePaise());
     }
 }`;
 
@@ -1317,51 +1892,83 @@ function EncapAbsBody() {
       <Scenario
         title="The courier's business account"
         cast={[
-          ["BankAccount", "the account: keeps the balance and PIN to itself, and enforces its own rules"],
+          ["BankAccount", "the account: keeps the balance to itself and enforces its own rules"],
           ["Main", "the counter clerk: can only deposit, withdraw and check the balance"],
         ]}
       >
         <p>
           At the end of the day the clerk banks the takings. The clerk never edits the balance directly. They ask the account to
-          deposit or withdraw, and the account checks the PIN and the amount itself. That is encapsulation. The clerk also doesn't
-          need to know how the bank stores money, only which buttons exist. That is abstraction.
+          deposit or withdraw, and the account checks the amount itself. That is encapsulation. The clerk also doesn't need to
+          know how the bank stores money, only which buttons exist. That is abstraction.
         </p>
       </Scenario>
 
+      <h2>Three words, three ideas</h2>
+      <Points>
+        <li>
+          <strong>Abstraction</strong> is the simple outside view: the few operations a user needs, with the details left out.
+          Any class's public methods form one. The clerk sees <code>deposit</code>, <code>withdraw</code> and{" "}
+          <code>getBalancePaise</code>, nothing else.
+        </li>
+        <li>
+          <strong>Encapsulation</strong> is bundling the data with the code that uses it, and letting only that code change the
+          data. The balance and the rules about it live together in <code>BankAccount</code>.
+        </li>
+        <li>
+          <strong>Information hiding</strong> (data hiding) is keeping the details that might change out of sight, so changing
+          them later doesn't break other code. Making fields <code>private</code> is the usual way.
+        </li>
+      </Points>
       <Table
         head={["", "Abstraction", "Encapsulation"]}
         rows={[
-          ["Solves", "Design-level problems", "Implementation-level problems"],
-          ["Focus", <>External behaviour: <em>what</em> it does</>, <>Internal working: <em>how</em> it's kept safe</>],
-          ["Another way to say it", <>The process of <em>gaining</em> information</>, <>The process of <em>containing</em> information</>],
-          ["Achieved with", "Abstract classes, interfaces", <>Classes, <code>private</code> fields, getters and setters</>],
-          ["Example", "You drive a car without knowing how the engine works", "The engine is sealed inside the bonnet; you get a pedal"],
+          ["Question it answers", <><em>What</em> can I do with this object?</>, <><em>Who</em> may touch its data, and how?</>],
+          ["Seen from", "Outside: the user of the class", "Inside: the author of the class"],
+          [
+            "Java tools",
+            <>
+              Public methods; also{" "}
+              <Later href="#/oop-java/abstract" lesson="Abstract Classes">abstract classes</Later> and{" "}
+              <Later href="#/oop-java/interfaces" lesson="Interfaces">interfaces</Later>
+            </>,
+            <>Classes, <code>private</code> fields, methods that check their input</>,
+          ],
+          ["Example", "You drive a car with a wheel and pedals", "The engine is sealed under the bonnet"],
         ]}
       />
-      <p>
-        <strong>Data hiding</strong> is narrower than both: it's about data <em>security</em>, making fields <code>private</code>.
-        Encapsulation <em>achieves</em> data hiding, and also bundles the behaviour that uses the data.
-      </p>
+      <Callout kind="warn" title={<><code>private</code> is not security</>}>
+        <p>
+          <code>private</code> is a rule the compiler checks so other classes can't depend on your internals. It doesn't stop a
+          determined person: anyone with the program can read its memory or use reflection. Real secrets, like a PIN, need real
+          security, such as never storing the PIN itself, only a scrambled fingerprint of it (a hash) kept on the bank's server.
+        </p>
+      </Callout>
       <Callout kind="analogy" title="Analogy">
         <p>
-          <code>ArrayList</code> is both. Abstraction: you call <code>add</code>, <code>get</code> and <code>remove</code> without
-          caring how they work. Encapsulation: its internal array is <code>private</code>, so you can't break it from outside, and
-          only its methods can resize it.
+          <code>ArrayList</code> shows all three. Abstraction: you call <code>add</code>, <code>get</code> and{" "}
+          <code>remove</code> without caring how they work. Encapsulation and hiding: its internal array is{" "}
+          <code>private</code>, so only its own methods can resize it, and Java's authors could change it without breaking your
+          code.
         </p>
       </Callout>
 
       <h2>Encapsulation done properly</h2>
       <p>
         A getter and setter for every field is <em>not</em> encapsulation by itself. The point is that the object enforces its
-        own rules. The Notion notes put it well: don't give direct access to your data; give controlled ways to interact with it.
-        Some fields shouldn't have a getter at all.
+        own rules: don't give direct access to the data, give controlled ways to use it.
       </p>
-      <Figure caption={<>The only way in is through the public methods, and each one checks its input. <code>pin</code> has no getter at all.</>}>
-        <Svg w={660} h={260} label="BankAccount capsule with private fields and guarded public methods">
-          <Box x={10} y={88} w={130} h={64} tone="plain" title="Main" sub={["acc"]} line="27-32" />
-          <Hot line={33}>
+      <p>
+        Two design choices in the code below. Money is a <code>long</code> count of <strong>paise</strong> (Rs 1 = 100 paise),
+        because <code>double</code> can't store most decimals exactly. And a bad request <code>throw</code>s an exception,
+        which stops the method before it changes anything. The caller can catch it with <code>try</code>/<code>catch</code>{" "}
+        (<Later href="#/oop-java/exceptions" lesson="Exception Handling">exceptions</Later>).
+      </p>
+      <Figure caption={<>The only way in is through the public methods, and each one checks its input before touching <code>balancePaise</code>.</>}>
+        <Svg w={660} h={260} label="BankAccount capsule with a private balance and guarded public methods">
+          <Box x={10} y={88} w={130} h={64} tone="plain" title="Main" sub={["acc"]} line="25-38" />
+          <Hot line={39}>
             <T x={75} y={190} kind="r">
-              acc.balance = -5000
+              acc.balancePaise = -5000
             </T>
             <T x={75} y={208} kind="r">
               ✗ compile error
@@ -1371,82 +1978,95 @@ function EncapAbsBody() {
           <T x={420} y={36} kind="lab">
             BANKACCOUNT · THE CAPSULE
           </T>
-          <Box x={205} y={50} w={225} h={50} tone="green" title="getBalance()" sub={["read only"]} line={11} />
-          <Box x={205} y={110} w={225} h={50} tone="green" title="deposit(amount)" sub={["amount > 0 ?"]} line="13-16" />
-          <Box x={205} y={170} w={225} h={62} tone="green" title="withdraw(amount, pin)" sub={["pin ok · 0 < amt ≤ balance ?"]} line="18-22" />
-          <Box x={470} y={60} w={165} h={64} tone="red" label="PRIVATE" title="balance" line={2} />
-          <Box x={470} y={150} w={165} h={64} tone="red" label="PRIVATE · NO GETTER" title="pin" line={3} />
+          <Box x={205} y={50} w={225} h={50} tone="green" title="getBalancePaise()" sub={["read only"]} line={9} />
+          <Box x={205} y={110} w={225} h={50} tone="green" title="deposit(paise)" sub={["paise > 0 ?"]} line="11-14" />
+          <Box x={205} y={170} w={225} h={62} tone="green" title="withdraw(paise)" sub={["0 < paise ≤ balance ?"]} line="16-20" />
+          <Box x={470} y={105} w={165} h={64} tone="red" label="PRIVATE" title="balancePaise" line={2} />
           <Arrow from={[140, 106]} to={[203, 76]} />
           <Arrow from={[140, 120]} to={[203, 134]} />
           <Arrow from={[140, 134]} to={[203, 198]} />
-          <Arrow from={[430, 76]} to={[468, 88]} />
-          <Arrow from={[430, 134]} to={[468, 100]} />
-          <Arrow from={[430, 198]} to={[468, 110]} />
-          <Arrow from={[430, 206]} to={[468, 186]} />
+          <Arrow from={[430, 76]} to={[468, 124]} />
+          <Arrow from={[430, 134]} to={[468, 137]} />
+          <Arrow from={[430, 198]} to={[468, 150]} />
         </Svg>
       </Figure>
       <Code
         id="main"
         code={BANK_CODE}
-        hl="2-3,19"
-        output={`false
-false
-true
-1300.0`}
+        hl="2,17-18"
+        output={`refused: withdrawal must be positive
+refused: not enough money
+130000`}
       />
       <p>
-        <L line="2-3" /> lock the data away. <L line={6} /> refuses a negative opening balance, <L line={14} /> refuses a
-        non-positive deposit, and <L line={19} /> checks the PIN <em>and</em> the amount before touching the balance. The
-        commented <L line={33} /> wouldn't compile:
+        <L line={2} /> locks the balance away. <L line={5} /> refuses a negative opening balance, <L line={12} /> refuses a
+        non-positive deposit, and <L line="17-18">lines 17 and 18</L> check the amount <em>before</em> touching the balance.
+        The final balance is 130000 paise, which is Rs 1300. The commented <L line={39} /> wouldn't compile:
       </p>
       <Code
         id="err"
         code={BANK_ERR_CODE}
         hl="8"
         outputKind="compile"
-        output={`Main.java:8: error: balance has private access in BankAccount
-        acc.balance = -5000;
+        output={`Main.java:8: error: balancePaise has private access in BankAccount
+        acc.balancePaise = -5000;
            ^`}
       />
 
       <h2>Every call goes through a guard</h2>
       <Stepper code="bk" after={<Code id="bk" code={BANK_CODE} />}>
-        <Step line="6-8,27" caption={<>Opening the account: the constructor checks the opening amount is not negative.</>}>
-          <Ledger call='new BankAccount(1000, "4321")' check="opening ≥ 0 ✓" ok balance="1000.0" />
+        <Step line="4-6,25" caption={<>Opening the account with Rs 1000: the constructor checks the amount is not negative.</>}>
+          <Ledger call="new BankAccount(100_000)" check="opening ≥ 0 ✓" ok balance="100000" />
         </Step>
-        <Step line="14-15,28" caption={<><code>deposit(500)</code>: positive, so it's added.</>}>
-          <Ledger call="deposit(500)" check="amount > 0 ✓" ok balance="1500.0" />
+        <Step line="11-13,26" caption={<><code>deposit(50_000)</code>: positive, so it's added.</>}>
+          <Ledger call="deposit(50_000)" check="paise > 0 ✓" ok balance="150000" />
         </Step>
-        <Step line="19,29" caption={<>Wrong PIN: the guard returns <code>false</code> and the balance is untouched.</>}>
-          <Ledger call='withdraw(200, "0000")' check="pin matches ✗ → false" ok={false} balance="1500.0" />
+        <Step line="17,28-30" caption={<>A negative withdrawal would <em>increase</em> the balance. The guard throws, the balance is untouched, and the <code>catch</code> prints the reason.</>}>
+          <Ledger call="withdraw(-5_000)" check="paise > 0 ✗ → throws" ok={false} balance="150000" />
         </Step>
-        <Step line="19,30" caption={<>A negative amount would <em>increase</em> the balance. The guard rejects it.</>}>
-          <Ledger call='withdraw(-50, "4321")' check="amount > 0 ✗ → false" ok={false} balance="1500.0" />
+        <Step line="18,33-35" caption={<>Rs 9000 is more than the balance. The second guard throws.</>}>
+          <Ledger call="withdraw(900_000)" check="paise ≤ balance ✗ → throws" ok={false} balance="150000" />
         </Step>
-        <Step line="19-21,31" caption={<>Right PIN, positive, not more than the balance: all checks pass.</>}>
-          <Ledger call='withdraw(200, "4321")' check="all checks ✓ → true" ok balance="1300.0" />
+        <Step line="16-19,37" caption={<>Positive and not more than the balance: both checks pass.</>}>
+          <Ledger call="withdraw(20_000)" check="both checks ✓" ok balance="130000" />
         </Step>
-        <Step line="11,32" caption={<>The only way to see the balance is the read-only getter.</>}>
-          <Ledger call="getBalance()" check="no check needed" ok balance="1300.0" />
+        <Step line="9,38" caption={<>The only way to see the balance is the read-only getter.</>}>
+          <Ledger call="getBalancePaise()" check="no check needed" ok balance="130000" />
         </Step>
       </Stepper>
 
-      <h2>A bug in the source notes</h2>
+      <h2>Check every input</h2>
       <p>
-        One of the Notion "best example" <code>withdraw</code> methods only checks <code>amount &lt;= balance</code>, so
-        withdrawing a negative amount <em>increases</em> the balance. Validate every input, as above.
+        A common mistake is checking only <code>paise &lt;= balance</code>. Then withdrawing a negative amount{" "}
+        <em>increases</em> the balance.
       </p>
       <Compare>
         <Side kind="bad" title="One check: a negative amount adds money">
-          <Code id="bad" code={BANK_BAD_CODE} hl="4" output={`2000.0`} />
+          <Code id="bad" code={BANK_BAD_CODE} hl="4-5" output={`200000`} />
         </Side>
         <Side kind="good" title="Every input checked">
-          <Code id="good" code={`if (!this.pin.equals(pin) || amount <= 0 || amount > balance) return false;`} />
+          <Code
+            id="good"
+            code={`if (paise <= 0) throw new IllegalArgumentException("withdrawal must be positive");
+if (paise > balancePaise) throw new IllegalArgumentException("not enough money");`}
+          />
           <p>
-            <code>withdraw(-500)</code> returns <code>false</code> and the balance stays put.
+            <code>withdraw(-50_000)</code> throws and the balance stays put.
           </p>
         </Side>
       </Compare>
+
+      <Deep title={<>Why not <code>double</code> for money?</>}>
+        <p>
+          A <code>double</code> stores numbers in binary, and most decimals like 0.1 have no exact binary form, just as 1/3 has
+          no exact decimal form. Small errors appear and add up:
+        </p>
+        <Code id="dbl" code={DOUBLE_CODE} output={`0.30000000000000004\n30`} />
+        <p>
+          Counting whole paise in a <code>long</code> is exact. For rates and interest, Java's <code>BigDecimal</code> class
+          stores exact decimals.
+        </p>
+      </Deep>
 
       <Callout kind="trap" title="Trap · leaking a mutable field">
         <p>
@@ -1455,12 +2075,43 @@ true
         </p>
       </Callout>
 
+      <Exercise
+        title="Write it · a thermostat that guards itself"
+        hint={<>Make the field private. The setter checks the range and throws <code>IllegalArgumentException</code> if it's wrong.</>}
+        solution={<Code id="ex-thermo" code={EX_THERMO} hl="2,7" output={`20\nrefused: target must be 16 to 30, got 5\n20`} />}
+      >
+        <p>
+          Write a <code>Thermostat</code> with a target temperature in °C, starting at 24. Anyone may read it, but it may only
+          be set to a value from 16 to 30. Set it to 20 and print it, then try 5, catch the exception, and show the target is
+          still 20.
+        </p>
+      </Exercise>
+      <Exercise
+        title="Write it · transfer between accounts"
+        hint={<>Reuse <code>withdraw</code> and <code>deposit</code>. Which one should run first, so nothing moves if the amount is bad?</>}
+        solution={
+          <>
+            <Code id="ex-transfer" code={EX_TRANSFER} hl="22-25" output={`70000 30000\nrefused: not enough money\n70000 30000`} />
+            <p>
+              <code>withdraw</code> runs first. If it throws, <code>deposit</code> never runs, so no money appears from nowhere.
+            </p>
+          </>
+        }
+      >
+        <p>
+          Add <code>public void transferTo(BankAccount other, long paise)</code> to this lesson's <code>BankAccount</code>.
+          Don't touch <code>other.balancePaise</code> directly. Move Rs 300 from an account with Rs 1000 to an empty one, then
+          try moving Rs 5000 and show neither balance changed.
+        </p>
+      </Exercise>
+
       <Recap
         items={[
-          <>Abstraction = <em>what</em> an object does (design). Encapsulation = <em>how</em> its data is kept safe (implementation).</>,
-          <>Data hiding (<code>private</code> fields) is one part of encapsulation.</>,
-          <>Encapsulation means the object enforces its own rules. Getters and setters for everything are not enough.</>,
-          <>Validate every input, and never hand out a mutable internal field.</>,
+          <>Abstraction = the simple outside view (<em>what</em> you can do). Any public API is one; interfaces and abstract classes are tools for it.</>,
+          <>Encapsulation = data bundled with its code, and only that code may change it.</>,
+          <>Information hiding = keep changeable details private. <code>private</code> is a compile-time rule, not security.</>,
+          <>The object enforces its own rules: validate every input, throw on bad requests, never hand out a mutable internal field.</>,
+          <>Store money as whole paise in a <code>long</code> (or <code>BigDecimal</code>), never <code>double</code>.</>,
         ]}
       />
     </>
@@ -1474,7 +2125,7 @@ export const PILLARS: Lesson[] = [
     module: "OOP 3 · The Four Pillars",
     lede: (
       <>
-        A child class gets everything its parent has, then adds its own. Use it only when the child truly <em>is a</em> kind of the parent.
+        A child class reuses its parent's fields and methods (all but the private ones and the constructors), then adds its own. Use it only when the child truly <em>is a</em> kind of the parent.
       </>
     ),
     meta: (

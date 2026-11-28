@@ -1,4 +1,4 @@
-import { Arrow, Box, Callout, Code, Compare, Figure, Hot, L, Points, Recap, Scenario, Side, Step, Stepper, Svg, T, Table, type Lesson } from "../kit";
+import { Arrow, Box, Callout, Code, Compare, Deep, Exercise, Figure, Hot, L, Later, Points, Recap, Scenario, Side, Step, Stepper, Svg, T, Table, type Lesson } from "../kit";
 
 /* ------------------------------------------------------------------ */
 /* Access modifiers                                                    */
@@ -7,13 +7,13 @@ import { Arrow, Box, Callout, Code, Compare, Figure, Hot, L, Points, Recap, Scen
 const ACCOUNT_CODE = `package bank;
 
 public class Account {
-    private double balance;                  // only Account itself
+    private long balancePaise;               // only Account itself (Rs 1 = 100 paise)
     String branch = "Pune";                  // default: anyone in package bank
     protected void audit() {                 // package bank + subclasses anywhere
-        System.out.println("audit: balance " + balance);
+        System.out.println("audit: balance " + balancePaise + " paise");
     }
-    public void deposit(double amount) {     // everyone
-        balance += amount;
+    public void deposit(long paise) {        // everyone
+        balancePaise += paise;
     }
 }`;
 
@@ -21,10 +21,10 @@ const TELLER_CODE = `package bank;
 
 public class Teller {                        // same package as Account
     public void open(Account a) {
-        a.deposit(500);                      // public
+        a.deposit(50_000);                   // Rs 500, public
         a.audit();                           // protected: same package is enough
         System.out.println(a.branch);        // default: same package
-        // a.balance = 0;                    // private: compile error even here
+        // a.balancePaise = 0;               // private: compile error even here
     }
 }`;
 
@@ -37,10 +37,10 @@ public class Main {
     public static void main(String[] args) {
         Account a = new Account();
         new Teller().open(a);
-        a.deposit(250);       // public: fine from anywhere
+        a.deposit(25_000);    // public: fine from anywhere
         a.audit();            // protected, and Main is not a subclass
         a.branch = "Delhi";   // default, and Main is in another package
-        a.balance = 1e9;      // private
+        a.balancePaise = 0;   // private
     }
 }`;
 
@@ -54,6 +54,58 @@ public class LoanAccount extends Account {
         this.audit();         // through my own type
         other.audit();        // other is a LoanAccount too
         plain.audit();        // plain could be any kind of Account
+    }
+}`;
+
+const EX_COUNTER_OK = `class Counter {
+    private int count;                       // only Counter can change it
+    public int getCount() { return count; }  // anyone can read it
+    public void increment() { count++; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Counter c = new Counter();
+        c.increment();
+        c.increment();
+        System.out.println(c.getCount());
+    }
+}`;
+
+const EX_COUNTER = `class Counter {
+    private int count;                       // only Counter can change it
+    public int getCount() { return count; }  // anyone can read it
+    public void increment() { count++; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Counter c = new Counter();
+        c.increment();
+        c.increment();
+        System.out.println(c.getCount());
+        c.count = 5;
+    }
+}`;
+
+const EX_SAV_ACCOUNT = `package bank;
+
+public class Account {
+    private long balancePaise;
+    protected void audit() {
+        System.out.println("audit: balance " + balancePaise + " paise");
+    }
+}`;
+
+const EX_SAVINGS = `package savings;
+
+import bank.Account;
+
+public class SavingsAccount extends Account {
+    void yearEnd(SavingsAccount mine, Account any) {
+        this.audit();       // my own object
+        mine.audit();       // declared as SavingsAccount
+        any.audit();        // declared as plain Account
     }
 }`;
 
@@ -182,7 +234,7 @@ function AccessBody() {
               only Account itself
             </T>
             <T x={492} y={158} kind="sm" anchor="end">
-              balance
+              balancePaise
             </T>
             <T x={108} y={188} kind="sm" anchor="start">
               sensitive state: balance, password
@@ -230,11 +282,11 @@ function AccessBody() {
             outputKind="compile"
             output={`app/Main.java:11: error: audit() has protected access in Account
 app/Main.java:12: error: branch is not public in Account; cannot be accessed from outside package
-app/Main.java:13: error: balance has private access in Account`}
+app/Main.java:13: error: balancePaise has private access in Account`}
           />
           <p>
             Only <L code="outside" line={10} /> survives. Delete <L code="outside" line="11-13">lines 11 to 13</L> and it runs:
-            the teller's visit prints <code>audit: balance 500.0</code> and <code>Pune</code>.
+            the teller's visit prints <code>audit: balance 50000 paise</code> and <code>Pune</code>.
           </p>
         </Side>
       </Compare>
@@ -294,7 +346,7 @@ app/Main.java:13: error: balance has private access in Account`}
       <Points>
         <li>
           <code>private</code>: the default choice for fields, and for helper methods that are internal details, like{" "}
-          <code>balance</code>.
+          <code>balancePaise</code>.
         </li>
         <li>
           <code>public</code>: the operations other code should use, like <code>deposit()</code>. Making everything public is
@@ -315,6 +367,55 @@ app/Main.java:13: error: balance has private access in Account`}
         </p>
       </Callout>
 
+      <Exercise
+        title="Write it · a counter only it can change"
+        hint={<>Private field, public getter, public <code>increment()</code>. Then try assigning the field from <code>Main</code>.</>}
+        solution={
+          <>
+            <Code id="ex-counter-ok" code={EX_COUNTER_OK} hl="2-4" output={`2`} />
+            <p>Adding <code>c.count = 5;</code> to <code>main</code> fails to compile:</p>
+            <Code
+              id="ex-counter"
+              code={EX_COUNTER}
+              hl="13"
+              outputKind="compile"
+              output={`Main.java:13: error: count has private access in Counter
+        c.count = 5;
+         ^`}
+            />
+          </>
+        }
+      >
+        <p>
+          Write a <code>Counter</code> whose count anyone can read, but which only changes through <code>increment()</code>.
+          Increment it twice and print it. Then add <code>c.count = 5;</code> to <code>main</code> and read the compiler's
+          message.
+        </p>
+      </Exercise>
+      <Exercise
+        title="Write it · protected from another package"
+        hint={<>Apply the rule: from another package, a subclass may use <code>audit()</code> only through its own type.</>}
+        solution={
+          <>
+            <Code id="ex-sav" file="savings/SavingsAccount.java" code={EX_SAVINGS} hl="9" outputKind="compile" output={`savings/SavingsAccount.java:9: error: audit() has protected access in Account
+        any.audit();        // declared as plain Account
+           ^`} />
+            <p>
+              <code>this</code> and <code>mine</code> are SavingsAccounts, so lines 7 and 8 compile. <code>any</code> is declared
+              as plain <code>Account</code>, so line 9 is refused.
+            </p>
+          </>
+        }
+      >
+        <p>
+          Put this <code>Account</code> in <code>bank/Account.java</code>. In a new package <code>savings</code>, write{" "}
+          <code>SavingsAccount extends Account</code> with a method <code>void yearEnd(SavingsAccount mine, Account any)</code>{" "}
+          that calls <code>this.audit()</code>, <code>mine.audit()</code> and <code>any.audit()</code>. Predict which line fails,
+          then compile both files with <code>javac -d out bank/Account.java savings/SavingsAccount.java</code>.
+        </p>
+        <Code id="ex-sav-acct" file="bank/Account.java" code={EX_SAV_ACCOUNT} />
+      </Exercise>
+
       <Recap
         items={[
           <>private: this class. default: + same package. protected: + subclasses anywhere. public: everyone.</>,
@@ -333,7 +434,7 @@ app/Main.java:13: error: balance has private access in Account`}
 
 const STUDENT_CODE = `import java.util.*;
 
-class Student {
+final class Student {
     final int roll;
     final String name;
     Student(int roll, String name) { this.roll = roll; this.name = name; }
@@ -366,7 +467,7 @@ public class Main {
 
 const NOHASH_CODE = `import java.util.*;
 
-class Student {
+final class Student {
     final int roll;
     final String name;
     Student(int roll, String name) { this.roll = roll; this.name = name; }
@@ -404,6 +505,88 @@ public class Main {
         Student s = new Student();
         System.out.println(s.equals(new Student()));
         System.out.println(s.equals("twelve"));
+    }
+}`;
+
+const SYM_CODE = `import java.util.*;
+
+class Student {                                      // not final
+    final int roll;
+    Student(int roll) { this.roll = roll; }
+    @Override public boolean equals(Object o) {
+        return o instanceof Student s && roll == s.roll;
+    }
+    @Override public int hashCode() { return Objects.hash(roll); }
+}
+
+class GradStudent extends Student {
+    final int year;
+    GradStudent(int roll, int year) { super(roll); this.year = year; }
+    @Override public boolean equals(Object o) {
+        return o instanceof GradStudent g && roll == g.roll && year == g.year;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Student s = new Student(12);
+        GradStudent g = new GradStudent(12, 2026);
+        System.out.println(s.equals(g));    // a GradStudent is a Student
+        System.out.println(g.equals(s));    // a Student is not a GradStudent
+    }
+}`;
+
+const EX_POINT = `import java.util.*;
+
+final class Point {
+    private final int x, y;
+    Point(int x, int y) { this.x = x; this.y = y; }
+
+    @Override public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Point p)) return false;
+        return x == p.x && y == p.y;
+    }
+    @Override public int hashCode() { return Objects.hash(x, y); }
+    @Override public String toString() { return "(" + x + ", " + y + ")"; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Set<Point> visited = new HashSet<>();
+        visited.add(new Point(2, 3));
+        visited.add(new Point(2, 3));
+        visited.add(new Point(3, 2));
+        System.out.println(visited.size());
+        System.out.println(visited.contains(new Point(2, 3)));
+        System.out.println(new Point(2, 3));
+    }
+}`;
+
+const EX_BOOK = `import java.util.*;
+
+final class Book {
+    private final String isbn;
+    private final String title;
+    Book(String isbn, String title) { this.isbn = isbn; this.title = title; }
+
+    @Override public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Book b)) return false;
+        return isbn.equals(b.isbn);                 // only the ISBN decides
+    }
+    @Override public int hashCode() { return isbn.hashCode(); }   // same field as equals
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Book first = new Book("978-0134685991", "Effective Java");
+        Book typo  = new Book("978-0134685991", "Efective Java");
+        Set<Book> shelf = new HashSet<>();
+        shelf.add(first);
+        shelf.add(typo);
+        System.out.println(first.equals(typo));
+        System.out.println(shelf.size());
     }
 }`;
 
@@ -516,12 +699,27 @@ Student(12, Kunal) Student true
         <code>null</code> and for other types, so <L line={28} /> safely prints <code>false</code>. <L line={13} /> builds the
         hash from the <em>same fields</em> that <code>equals</code> compares, so <L line={30} /> prints the same number twice.
       </p>
+      <p>
+        <L line={23} /> makes the register. <code>Set&lt;Student&gt;</code> means "a set that holds Students", and{" "}
+        <code>new HashSet&lt;&gt;()</code> lets Java fill in the type again{" "}
+        (<Later href="#/oop-java/generics" lesson="Generics & a Custom ArrayList">generics</Later>). Note the{" "}
+        <code>final</code> on <L line={3} />: nobody can extend <code>Student</code>. That keeps the{" "}
+        <code>instanceof</code> check in <code>equals</code> safe; the Deep note near the end shows what goes wrong without it.
+      </p>
 
       <h2>The contract, and why it exists</h2>
-      <Callout kind="rule" title="The equals/hashCode contract">
+      <Callout kind="rule" title="The equals contract">
+        <p>Any <code>equals</code> you write must behave like "same" does in everyday life. For any non-null x, y, z:</p>
+        <Points>
+          <li><strong>Reflexive:</strong> <code>x.equals(x)</code> is true.</li>
+          <li><strong>Symmetric:</strong> if <code>x.equals(y)</code> then <code>y.equals(x)</code>.</li>
+          <li><strong>Transitive:</strong> if <code>x.equals(y)</code> and <code>y.equals(z)</code>, then <code>x.equals(z)</code>.</li>
+          <li><strong>Consistent:</strong> asking again gives the same answer, as long as the objects haven't changed.</li>
+          <li><strong>Not null:</strong> <code>x.equals(null)</code> is false (never an exception).</li>
+        </Points>
         <p>
-          If <code>a.equals(b)</code> then <code>a.hashCode() == b.hashCode()</code>. The reverse isn't required: different
-          objects may share a hash code (a collision).
+          And the hashCode rule: if <code>a.equals(b)</code> then <code>a.hashCode() == b.hashCode()</code>. The reverse isn't
+          required: different objects may share a hash code (a collision).
         </p>
       </Callout>
       <p>
@@ -630,12 +828,61 @@ Exception in thread "main" java.lang.ClassCastException: class java.lang.String 
         </li>
       </Points>
 
+      <Deep title={<>Why <code>Student</code> is <code>final</code>: the symmetry problem</>}>
+        <p>
+          Suppose <code>Student</code> were not final, and a <code>GradStudent</code> child added a <code>year</code> and its
+          own <code>instanceof</code>-based <code>equals</code>:
+        </p>
+        <Code id="sym" code={SYM_CODE} hl="7,16" output={`true\nfalse`} />
+        <p>
+          <code>s.equals(g)</code> is true because a <code>GradStudent</code> passes <code>instanceof Student</code>. But{" "}
+          <code>g.equals(s)</code> is false because a plain <code>Student</code> is not a <code>GradStudent</code>. That breaks
+          symmetry, and a <code>HashSet</code> may then give different answers depending on which object it compares first.
+        </p>
+        <p>Two fixes:</p>
+        <Points>
+          <li>
+            Make the class <code>final</code> (what we did), or use a <code>record</code>, which is final too. Then{" "}
+            <code>instanceof</code> is safe.
+          </li>
+          <li>
+            If subclasses must exist, compare with <code>getClass() != o.getClass()</code> (see the point just above). Then a
+            Student and a GradStudent are simply never equal, in either direction.
+          </li>
+        </Points>
+      </Deep>
+
+      <Exercise
+        title="Write it · equal points"
+        hint={<>Follow the Student pattern: <code>final</code> class, <code>this == o</code>, <code>instanceof</code> pattern, compare fields; <code>Objects.hash</code> of the same fields.</>}
+        solution={<Code id="ex-point" code={EX_POINT} hl="3,7-12" output={`2\ntrue\n(2, 3)`} />}
+      >
+        <p>
+          Write a <code>Point</code> with <code>int x, y</code>. Override <code>equals</code>, <code>hashCode</code> and{" "}
+          <code>toString</code> (print as <code>(2, 3)</code>). Add (2, 3), (2, 3) again and (3, 2) to a{" "}
+          <code>HashSet&lt;Point&gt;</code>. The set's size should be 2.
+        </p>
+      </Exercise>
+      <Exercise
+        title="Write it · same book, one copy"
+        hint={<>Both <code>equals</code> and <code>hashCode</code> must use the ISBN only. If <code>hashCode</code> also used the title, the two books would land in different buckets.</>}
+        solution={<Code id="ex-book" code={EX_BOOK} hl="11,13" output={`true\n1`} />}
+      >
+        <p>
+          A library treats two <code>Book</code> objects as the same book when their ISBN matches, even if one title has a typo.
+          Write <code>Book(String isbn, String title)</code> with the right <code>equals</code> and <code>hashCode</code>, and
+          show that a <code>HashSet&lt;Book&gt;</code> keeps only one of <code>("978-0134685991", "Effective Java")</code> and{" "}
+          <code>("978-0134685991", "Efective Java")</code>.
+        </p>
+      </Exercise>
+
       <Recap
         items={[
           <><code>==</code> compares references (same object). <code>equals</code> compares meaning, once you override it.</>,
           <>Override <code>equals</code> and <code>hashCode</code> together, from the same fields.</>,
           <>A HashSet uses hashCode to pick one bucket, then equals inside it. Wrong hashCode means equals never runs.</>,
-          <>Safe equals: <code>this == o</code> fast path, then <code>instanceof</code> pattern (handles null), then compare fields. Or use a record.</>,
+          <>Safe equals: <code>this == o</code> fast path, then <code>instanceof</code> pattern (handles null), then compare fields, in a <code>final</code> class. Or use a record.</>,
+          <>equals must be reflexive, symmetric, transitive and consistent, and <code>x.equals(null)</code> must be false.</>,
         ]}
       />
     </>

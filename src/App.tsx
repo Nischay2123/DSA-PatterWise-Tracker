@@ -26,8 +26,9 @@ import { useHash } from "./useHash";
 import { usePersistentFlag } from "./usePersistentFlag";
 import type { FilterState, QuestionData } from "./types";
 
-// The course ships its own lessons + highlighter: only load it when opened.
-const OOPJavaPage = lazy(() => import("./components/OOPJavaPage"));
+// The courses ship their own lessons + highlighter: only load them when opened.
+const CoursePage = lazy(() => import("./components/CoursePage"));
+const PlanPage = lazy(() => import("./components/PlanPage"));
 
 const DATA = questionsData as QuestionData;
 const ALL_PROBLEMS = DATA.topics.flatMap((t) => t.patterns.flatMap((p) => p.problems));
@@ -154,6 +155,12 @@ export function App() {
   // set -- causing the very flash that script exists to prevent.
   useTheme(status === "ready" ? v2Store.settings.theme : null);
 
+  // A course lesson opens at the top. Done here on navigation, not in
+  // CoursePage: a sync or import remounts that page and mustn't move you.
+  useEffect(() => {
+    if (/^#\/(?:core\/)?(?:oop-java|sql|dbms|os)\b/.test(hash)) window.scrollTo(0, 0);
+  }, [hash]);
+
   if (status === "loading") return <LoadingScreen />;
   if (status === "error") return <ErrorScreen error={bootError} />;
 
@@ -191,7 +198,10 @@ export function App() {
   const guide = /^#\/guide\/?$/.test(hash);
   const notebookMatch = /^#\/notebook(?:\/(.+))?$/.exec(hash);
   const sweepMatch = /^#\/sweep(?:\/(.+))?$/.exec(hash);
-  const oopJavaMatch = /^#\/oop-java(?:\/([\w-]+))?\/?$/.exec(hash);
+  // #/core/<course>/<lesson> was the address when the three courses shared one page; it still works.
+  const courseMatch = /^#\/(?:core\/)?(oop-java|sql|dbms|os)(?:\/([\w-]+))?\/?$/.exec(hash);
+  const planMatch = courseMatch ? null : /^#\/(?:plan|core(?:\/plan)?)(?:\/([\w-]+))?\/?$/.exec(hash);
+  const courseId = courseMatch ? (courseMatch[1] === "oop-java" ? "oop" : (courseMatch[1] as "sql" | "dbms" | "os")) : null;
 
   const goto = (h: string) => {
     setNavOpen(false);
@@ -207,7 +217,7 @@ export function App() {
   const sidebar = (showBrand: boolean) => (
     <SidebarContent
       onCollapse={showBrand ? () => setRail(false) : undefined}
-      route={guide ? "guide" : oopJavaMatch ? "oop-java" : notesMatch ? "notes" : notebookMatch ? "notebook" : sweepMatch ? "sweep" : "tracker"}
+      route={guide ? "guide" : planMatch ? "plan" : courseId ? courseId : notesMatch ? "notes" : notebookMatch ? "notebook" : sweepMatch ? "sweep" : "tracker"}
       sweepDue={sweepDue}
       dueCount={due.size}
       onShowDue={showDue}
@@ -273,10 +283,16 @@ export function App() {
               <main className="mx-auto w-full max-w-shell px-3 md:px-6 pt-5 pb-20">
                 <GuidePage />
               </main>
-            ) : oopJavaMatch ? (
+            ) : courseId && courseMatch ? (
               <main className="mx-auto w-full max-w-shell px-3 md:px-6 pt-5 pb-20">
                 <Suspense fallback={<p className="text-caption text-muted">Loading the course…</p>}>
-                  <OOPJavaPage lessonId={oopJavaMatch[1]} onNavigate={goto} />
+                  <CoursePage key={`${courseId}/${importNonce}`} courseId={courseId} lessonId={courseMatch[2]} onNavigate={goto} />
+                </Suspense>
+              </main>
+            ) : planMatch ? (
+              <main className="mx-auto w-full max-w-shell px-3 md:px-6 pt-5 pb-20">
+                <Suspense fallback={<p className="text-caption text-muted">Loading the plan…</p>}>
+                  <PlanPage key={importNonce} view={planMatch[1]} />
                 </Suspense>
               </main>
             ) : sweepMatch ? (

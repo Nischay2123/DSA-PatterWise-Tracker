@@ -1,6 +1,8 @@
 import type { ChangeEvent } from "react";
 import { useStore } from "../context";
 import { isValidAppStoreV2, renameMovedIds } from "../persistence/migrate";
+import { courseTicks, fileCourses, mergeCourses, readCourses, writeCourses } from "../sync/courses";
+import { useSync } from "../sync/useGistSync";
 import { Icon } from "./Icon";
 import {
   clearBackupV2,
@@ -24,11 +26,16 @@ export function ImportExport({
   onBackupChange: () => void;
 }) {
   const { store, dispatch, v2Store, dispatchV2 } = useStore();
+  // Sync only ever adds, so with it on, what a replace or an undo removes
+  // comes back from the gist on the next round. Say so before, not after.
+  const syncNote = useSync().configured
+    ? "\n\nSync is on: anything already in your gist (solved problems, course ticks) comes back on the next sync."
+    : "";
 
   const handleExport = () => {
     // The full v2 store -- approach/pseudocode/code/notes/mistakes included,
-    // API key excluded (never leaves the browser in a file).
-    const exportable = toExportableV2(v2Store);
+    // API key excluded (never leaves the browser in a file) -- plus course progress.
+    const exportable = { ...toExportableV2(v2Store), courses: mergeCourses(readCourses(), {}) };
     const blob = new Blob([JSON.stringify(exportable, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -55,22 +62,34 @@ export function ImportExport({
       // mistakes; an older v1 export (pre-Phase-3) carries only the five
       // legacy fields. Both remain importable -- checked in that order since
       // the shapes never overlap (`.progress` vs. `.problems`).
+      // Course progress is replaced like problems are, and kept in the same
+      // Undo snapshot. A file from before course sync has none, so it leaves
+      // this browser's course progress as it is.
+      const mine = mergeCourses(readCourses(), {});
+
       if (isValidAppStoreV2(parsed)) {
-        const incoming = renameMovedIds(parsed);
+        const { courses, ...file } = parsed as typeof parsed & { courses?: unknown };
+        const incoming = renameMovedIds(file);
+        const theirs = fileCourses(courses);
         const currentDone = countDoneInStoreV2(v2Store);
         const incomingDone = countDoneInStoreV2(incoming);
-        if (currentDone > 0) {
+        const losesCourses = !!theirs && JSON.stringify(mine) !== JSON.stringify(mergeCourses({}, {}));
+        if (currentDone > 0 || losesCourses) {
+          const ticks = (c: typeof mine) => (theirs ? `, ${courseTicks(c)} course ticks` : "");
           const ok = confirm(
             "Replace your current progress?\n\n" +
-              `Now:  ${currentDone} solved\n` +
-              `File: ${incomingDone} solved\n\n` +
-              "This restores your full saved progress, including code, notes, and mistakes. " +
-              "Your current progress will be kept as a one-time backup you can recover with Undo import."
+              `Now:  ${currentDone} solved${ticks(mine)}\n` +
+              `File: ${incomingDone} solved${theirs ? ticks(theirs) : ""}\n\n` +
+              "This restores your full saved progress, including code, notes, mistakes" +
+              (theirs ? ", course ticks and your study plan. " : ". This file has no course progress, so yours stays as it is. ") +
+              "Your current progress will be kept as a one-time backup you can recover with Undo import." +
+              syncNote
           );
           if (!ok) return;
-          saveBackupV2(v2Store);
+          saveBackupV2(v2Store, mine);
           onBackupChange();
         }
+        if (theirs) writeCourses(theirs);
         dispatchV2({ type: "REPLACE_STORE", store: incoming });
         dispatch({ type: "IMPORT", store: v2ProgressToV1Store(incoming) });
         return;
@@ -84,10 +103,11 @@ export function ImportExport({
             "Replace your current progress?\n\n" +
               `Now:  ${currentDone} solved\n` +
               `File: ${incomingDone} solved\n\n` +
-              "Your current progress will be kept as a one-time backup you can recover with Undo import."
+              "Your current progress will be kept as a one-time backup you can recover with Undo import." +
+              syncNote
           );
           if (!ok) return;
-          saveBackupV2(v2Store);
+          saveBackupV2(v2Store, mine);
           onBackupChange();
         }
         const { store: migratedStore } = migrateIdsIfNeeded(parsed);
@@ -102,9 +122,13 @@ export function ImportExport({
   };
 
   const handleUndoImport = () => {
-    const backup = loadBackupV2();
-    if (!backup) return;
-    if (!confirm(`Restore your progress from before the last import (${countDoneInStoreV2(backup)} solved)?`)) return;
+    const saved = loadBackupV2();
+    if (!saved) return;
+    const { courses, ...backup } = saved;
+    const theirs = fileCourses(courses);
+    const ticks = theirs ? `, ${courseTicks(theirs)} course ticks` : "";
+    if (!confirm(`Restore your progress from before the last import (${countDoneInStoreV2(backup)} solved${ticks})?${syncNote}`)) return;
+    if (theirs) writeCourses(theirs);
     dispatchV2({ type: "REPLACE_STORE", store: backup });
     dispatch({ type: "IMPORT", store: v2ProgressToV1Store(backup) });
     clearBackupV2();

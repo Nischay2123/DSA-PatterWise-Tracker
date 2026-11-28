@@ -13,6 +13,15 @@ const THEMES: { id: Theme; label: string; icon: IconName }[] = [
   { id: "system", label: "System", icon: "monitor" },
 ];
 
+// The courses and the plan that ties them to the DSA sheet.
+const LEARN: { route: "plan" | "oop" | "sql" | "dbms" | "os"; hash: string; label: string; icon: IconName; title: string }[] = [
+  { route: "plan", hash: "#/plan", label: "Study plan", icon: "target", title: "Pick a timeline: what to study and skip in DSA, OOP, SQL, DBMS and OS" },
+  { route: "oop", hash: "#/oop-java", label: "OOP in Java", icon: "monitor", title: "Object-Oriented Programming in Java" },
+  { route: "sql", hash: "#/sql", label: "SQL", icon: "code", title: "SQL from zero to the 15 interview patterns" },
+  { route: "dbms", hash: "#/dbms", label: "DBMS", icon: "database", title: "Modeling, indexes, transactions, internals and scale" },
+  { route: "os", hash: "#/os", label: "Operating Systems", icon: "cpu", title: "Processes, memory, concurrency, files and Linux" },
+];
+
 export function BrandMark({ className = "size-8" }: { className?: string }) {
   return (
     <span
@@ -76,7 +85,7 @@ export function SidebarContent({
   showBrand = true,
   onCollapse,
 }: {
-  route: "tracker" | "revision" | "notes" | "notebook" | "sweep" | "guide" | "oop-java";
+  route: "tracker" | "revision" | "notes" | "notebook" | "sweep" | "guide" | "plan" | "oop" | "sql" | "dbms" | "os";
   /** Weekly-sweep cards due. */
   sweepDue?: number;
   /** Per-question reviews due today. */
@@ -174,16 +183,26 @@ export function SidebarContent({
           Weekly sweep
           {sweepDue > 0 && <span className="ml-auto pill bg-accent-soft text-accent tabular-nums">{sweepDue}</span>}
         </button>
-        <button
-          type="button"
-          className="nav-item"
-          aria-current={route === "oop-java" ? "page" : undefined}
-          onClick={() => onNavigate("#/oop-java")}
-          title="Object-Oriented Programming in Java course"
-        >
-          <Icon name="monitor" className="size-4" />
-          OOP in Java
-        </button>
+      </nav>
+
+      <nav className="flex flex-col gap-0.5" aria-label="Learn">
+        <span className="field-label px-2.5">Learn</span>
+        {LEARN.map((item) => (
+          <button
+            key={item.route}
+            type="button"
+            className="nav-item"
+            aria-current={route === item.route ? "page" : undefined}
+            onClick={() => onNavigate(item.hash)}
+            title={item.title}
+          >
+            <Icon name={item.icon} className="size-4" />
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
+      <nav className="flex flex-col gap-0.5" aria-label="Your notes">
         <button
           type="button"
           className="nav-item"

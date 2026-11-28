@@ -2,6 +2,8 @@ import type { ChangeEvent } from "react";
 import { useStore } from "../context";
 import { Icon } from "./Icon";
 import { isValidAppStoreV2, migrateV1ToV2, renameMovedIds } from "../persistence/migrate";
+import { courseTicks, mergeCourses, readCourses, writeCourses } from "../sync/courses";
+import { canonical } from "../sync/plan";
 import {
   countDoneInStoreV2,
   isValidStore,
@@ -45,13 +47,18 @@ export function MergeImport({ onBackupChange }: { onBackupChange: () => void }) 
       // the dialog can't promise something different from what lands.
       const merged = mergeStoresV2(v2Store, incoming);
       const summary = summarizeMergeV2(v2Store, merged);
+      const localCourses = mergeCourses(readCourses(), {});
+      const courses = mergeCourses(localCourses, (parsed as { courses?: unknown }).courses);
+      const ticksAdded = courseTicks(courses) - courseTicks(localCourses);
+      const planChanged = canonical(courses.study_plan) !== canonical(localCourses.study_plan);
       const nothingNew =
         !summary.newlySolved &&
         !summary.newlyStarred &&
         !summary.notesCombined &&
         !summary.mistakesAdded &&
         !summary.attemptsAdded &&
-        !summary.revisionsRecorded;
+        !summary.revisionsRecorded &&
+        canonical(courses) === canonical(localCourses);
       if (nothingNew) {
         alert("That file adds nothing new — everything in it is already tracked here.");
         return;
@@ -64,7 +71,10 @@ export function MergeImport({ onBackupChange }: { onBackupChange: () => void }) 
           `Notes combined:    ${summary.notesCombined}\n` +
           `Mistakes added:    ${summary.mistakesAdded}\n` +
           `Revisions added:   ${summary.revisionsRecorded}\n` +
-          `Sessions added:    ${summary.attemptsAdded}\n\n` +
+          `Sessions added:    ${summary.attemptsAdded}\n` +
+          `Course ticks added: ${ticksAdded}\n` +
+          (planChanged ? "Study plan:        the file's (it was changed more recently)\n" : "") +
+          "\n" +
           `Solved after merge: ${countDoneInStoreV2(merged)} (currently ${countDoneInStoreV2(v2Store)})\n\n` +
           "Nothing already solved is un-solved. You can still Undo import afterwards."
       );
@@ -72,8 +82,9 @@ export function MergeImport({ onBackupChange }: { onBackupChange: () => void }) 
 
       // Back up the complete pre-merge store first -- merge is the last place
       // data can vanish, so Undo has to be able to restore everything.
-      saveBackupV2(v2Store);
+      saveBackupV2(v2Store, localCourses);
       onBackupChange();
+      writeCourses(courses);
       dispatchV2({ type: "REPLACE_STORE", store: merged });
       dispatch({ type: "IMPORT", store: v2ProgressToV1Store(merged) });
     };
@@ -95,7 +106,8 @@ export function MergeImport({ onBackupChange }: { onBackupChange: () => void }) 
         <p className="m-0 mb-3 text-caption leading-relaxed text-muted">
           <strong className="text-fg">Merge</strong> combines another device's file with what's already here instead
           of replacing it. A problem stays solved if it's solved in either copy, the earliest completion date wins,
-          and differing notes are kept side by side. Revision history, mistakes and past sessions are unioned too.
+          and differing notes are kept side by side. Revision history, mistakes, past sessions and course ticks are
+          unioned too.
           Nothing already solved is ever un-solved.
         </p>
         {/* <label> wrapping a hidden <input type="file"> -- the input must
