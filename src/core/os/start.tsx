@@ -1,4 +1,4 @@
-import { Arrow, Box, Callout, Code, Compare, Deep, Exercise, Flow, OSTabs, Points, QA, Recap, Rows, Scenario, Side, Step, Stepper, Svg, T, Table, Trap } from "../../oop/kit";
+import { Arrow, Box, Callout, Code, Compare, Deep, Exercise, Flow, Later, OSTabs, Points, QA, Recap, Rows, Scenario, Side, Step, Stepper, Svg, T, Table, Trap } from "../../oop/kit";
 import { DoneWhen } from "../kit";
 import type { CoreLesson } from "../types";
 
@@ -825,20 +825,11 @@ exit status 130`} note="Real session in zsh on macOS; the ^C is the terminal ech
 
       <h2>Booting, briefly</h2>
       <p>
-        <strong>Booting</strong> is how the machine gets from power-off to a running OS. RAM is empty at power-on, so a small
-        program stored on the motherboard has to load the kernel step by step:
+        <strong>Booting</strong> is how the machine gets from power-off to a running OS: firmware → bootloader → kernel → PID 1.
+        The full walkthrough is in the next lesson, <a href="#/os/how-cpu-works">How a CPU runs your program, and how a computer boots</a>.
       </p>
-      <Flow
-        caption={<>Six steps from the power button to your shell. On a PC the firmware is UEFI (older ones: BIOS) and the bootloader is usually GRUB; a Mac uses Apple's Boot ROM and iBoot.</>}
-        chart={`flowchart TD
-  P["1. Power on"] --> F["2. Firmware (UEFI / BIOS)<br/>checks the hardware, finds the boot disk"]
-  F --> B["3. Bootloader (GRUB)<br/>loads the kernel into RAM"]
-  B --> K["4. Kernel starts<br/>sets up trap table, timer, memory, drivers"]
-  K --> I["5. First process, PID 1<br/>(systemd on Linux)"]
-  I --> L["6. Services, login screen, your shell"]`}
-      />
       <p>
-        Step 4 matters most for this course: the kernel installs the trap table and starts the timer <em>before</em> it runs
+        One point matters for this lesson: the kernel installs the trap table and starts the timer <em>before</em> it runs
         any user program, so it can always get control back. Then it starts the first process, PID 1, which starts everything
         else:
       </p>
@@ -1018,6 +1009,897 @@ got SIGTERM: cleaning up, exit 0`} note="Real run on macOS; your pid will differ
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Lesson 3: how a CPU runs a program, and how a computer boots        */
+/* ------------------------------------------------------------------ */
+
+const TOTAL_C = `int price = 80;
+int tax = 20;
+int total;
+
+int main(void) {
+    total = price + tax;   // the one line this lesson follows
+    return total;
+}`;
+
+const TOY = `LOAD  R1, [100]     ; address 0:  R1 = price
+LOAD  R2, [104]     ; address 4:  R2 = tax
+ADD   R3, R1, R2    ; address 8:  R3 = R1 + R2
+STORE R3, [108]     ; address 12: total = R3`;
+
+const TOTAL_ASM = `ldr  w8, [x8, _price@PAGEOFF]   ; load price into register w8
+ldr  w9, [x9, _tax@PAGEOFF]     ; load tax into register w9
+add  w9, w8, w9                 ; w9 = w8 + w9  (the ALU adds)
+str  w9, [x8]                   ; store w9 into total`;
+
+const ROWCOL = String.raw`#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+#define N 4096                      // 4096 x 4096 ints = 64 MB, far bigger than any cache
+
+static double now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6;
+}
+
+int main(void) {
+    int *a = malloc(sizeof(int) * N * N);
+    for (long i = 0; i < (long)N * N; i++) a[i] = 1;
+
+    long sum = 0;
+    double t0 = now_ms();
+    for (int r = 0; r < N; r++)         // row by row: next int is the next address
+        for (int c = 0; c < N; c++)
+            sum += a[r * N + c];
+    double t1 = now_ms();
+    for (int c = 0; c < N; c++)         // column by column: jump 16 KB every step
+        for (int r = 0; r < N; r++)
+            sum += a[r * N + c];
+    double t2 = now_ms();
+
+    printf("sum = %ld\n", sum);
+    printf("row by row:       %6.1f ms\n", t1 - t0);
+    printf("column by column: %6.1f ms\n", t2 - t1);
+    free(a);
+    return 0;
+}`;
+
+// One row per box the CPU and memory hold; `s` = the state after a step.
+type CpuState = { pc: string; ir: string; dec: string; bus: string; r1: string; r2: string; r3: string; total: string };
+const CPU_HEAD = ["box", "value"];
+const cpuRows = (s: CpuState) => [
+  ["PC", s.pc],
+  ["IR", s.ir],
+  ["decoded", s.dec],
+  ["bus", s.bus],
+  ["R1", s.r1],
+  ["R2", s.r2],
+  ["R3", s.r3],
+  ["mem[100] price", "80"],
+  ["mem[104] tax", "20"],
+  ["mem[108] total", s.total],
+];
+const S0: CpuState = { pc: "0", ir: "—", dec: "—", bus: "—", r1: "—", r2: "—", r3: "—", total: "—" };
+const S1: CpuState = { ...S0, pc: "4", ir: "LOAD R1, [100]", bus: "instruction from 0" };
+const S2: CpuState = { ...S1, dec: "load · R1 · from 100", bus: "—" };
+const S3: CpuState = { ...S2, bus: "80 from 100" };
+const S4: CpuState = { ...S3, bus: "—", r1: "80" };
+const S5: CpuState = { ...S4, pc: "8", ir: "LOAD R2, [104]", dec: "load · R2 · from 104", r2: "20" };
+const S6: CpuState = { ...S5, pc: "12", ir: "ADD R3, R1, R2", dec: "add · R1 + R2 → R3", r3: "100" };
+const S7: CpuState = { ...S6, pc: "16", ir: "STORE R3, [108]", dec: "store · R3 · to 108", bus: "100 to 108", total: "100" };
+
+const BOOT_HEAD = ["#", "stage", "who is running", "status"];
+const bootRows = (done: number) =>
+  [
+    ["1", "power supply settles", "nothing yet: the CPU is held in reset"],
+    ["2", "CPU starts at the reset address", "the CPU, reading the firmware chip"],
+    ["3", "POST: check and set up hardware", "firmware (UEFI or BIOS)"],
+    ["4", "find the boot device", "firmware"],
+    ["5", "bootloader loads kernel + initramfs", "GRUB or Windows Boot Manager"],
+    ["6", "kernel sets up memory, traps, drivers", "kernel"],
+    ["7", "first process, PID 1", "systemd (Linux)"],
+    ["8", "services start", "systemd and the services"],
+    ["9", "login screen", "display manager, then you"],
+  ].map((r, i) => [r[0], r[1], r[2], i < done ? "✓ done" : i === done ? "running…" : "—"]);
+
+// The CPU and memory as boxes, with the tiny program loaded.
+function CpuSvg() {
+  return (
+    <Svg w={680} h={270} label="A CPU (control unit, PC, IR, registers, ALU) connected to RAM by a bus">
+      <rect className="sv-zone" x={6} y={6} width={428} height={258} rx={10} />
+      <T x={16} y={24} kind="lab" anchor="start">CPU</T>
+      <Box x={20} y={36} w={150} h={70} title="control unit" sub={["reads the IR,", "runs the steps"]} mono={false} />
+      <Box x={185} y={36} w={85} h={70} tone="accent" title="PC" sub={["0"]} />
+      <Box x={283} y={36} w={142} h={70} title="IR" sub={["—"]} />
+      <Box x={20} y={130} w={200} h={110} tone="blue" title="registers" sub={["R1 = —", "R2 = —", "R3 = —"]} />
+      <Box x={245} y={130} w={180} h={110} tone="green" title="ALU" sub={["adds, subtracts,", "compares"]} mono={false} />
+      <Arrow from={[220, 175]} to={[243, 175]} />
+      <rect className="sv-zone" x={456} y={6} width={218} height={258} rx={10} />
+      <T x={466} y={24} kind="lab" anchor="start">RAM (memory)</T>
+      <Box x={466} y={36} w={198} h={216} sub={["0   LOAD R1, [100]", "4   LOAD R2, [104]", "8   ADD R3, R1, R2", "12  STORE R3, [108]", "…", "100 price = 80", "104 tax = 20", "108 total = ?"]} />
+      <Arrow from={[434, 120]} to={[464, 120]} label="bus" labelAt={[449, 110]} />
+      <Arrow from={[464, 150]} to={[436, 150]} />
+    </Svg>
+  );
+}
+
+function HowCpuWorksBody() {
+  return (
+    <>
+      <Scenario
+        title="One line of C, total = price + tax, from the power button to the answer"
+        cast={[
+          ["total.c", <>a tiny program: <code>total = price + tax</code> with price = 80 and tax = 20</>],
+          ["CPU", "the chip that runs instructions, one tiny step at a time"],
+          ["RAM", "memory: holds the program's instructions and its variables price, tax and total"],
+          ["clock", "a signal that ticks billions of times a second; each tick moves the CPU one step"],
+          ["firmware", "a small program stored on a chip on the motherboard; it runs first when you press power"],
+        ]}
+      >
+        <p>
+          An interviewer asks three things: how does a CPU run an instruction, what does 3 GHz mean, and what happens when you press
+          the power button? This lesson answers all three with one tiny program. First we follow <code>total = price + tax</code>{" "}
+          through the CPU. Then we time it with the clock, speed it up with a pipeline and caches, and finally go back to the start:
+          how the computer got from "off" to running it at all.
+        </p>
+      </Scenario>
+      <Code id="total-c" file="total.c" code={TOTAL_C} output={`$ clang total.c -o total && ./total; echo "exit $?"
+exit 100`} note="Real run on an Apple M4 Mac. main returns total, so the exit status shows 80 + 20 = 100." />
+
+      <h2>What a CPU is made of</h2>
+      <p>
+        The CPU cannot run C. The compiler turns each C line into <strong>machine instructions</strong>: tiny commands like
+        "load a number from memory" or "add two numbers". Our one line becomes four of them. Written out as text, instructions are called <strong>assembly language</strong>. The CPU runs instructions one after
+        another, and it has only a few parts to do it with.
+      </p>
+      <Table
+        head={["Part", "What it is", "In our program"]}
+        rows={[
+          ["Registers", "a handful of tiny, very fast storage slots inside the CPU (ARM64 has 31 general ones, each 8 bytes)", "R1 holds price, R2 holds tax, R3 holds the sum"],
+          ["ALU (arithmetic logic unit)", "the circuit that does the maths and comparisons", "computes 80 + 20"],
+          ["Control unit", "reads each instruction and tells the other parts what to do, step by step", "sees ADD and sends R1 and R2 to the ALU"],
+          ["PC (program counter)", "a register holding the address of the next instruction", "starts at 0, then 4, 8, 12, 16"],
+          ["IR (instruction register)", "holds the instruction being worked on right now", "LOAD R1, [100]"],
+        ]}
+      />
+      <p>
+        Outside the CPU sits <strong>RAM</strong> (memory): a huge row of numbered bytes. Each number is an{" "}
+        <strong>address</strong>. Both the program's instructions and its variables live there. The CPU and RAM are joined by a{" "}
+        <strong>bus</strong>: a set of wires that carries an address one way and data back.
+      </p>
+      <CpuSvg />
+      <p>
+        Here are the four instructions. This is a made-up, simplified instruction set so it is easy to read; real ones look very
+        similar (see the box below). Each instruction is 4 bytes long, so they sit at addresses 0, 4, 8 and 12.
+      </p>
+      <Code id="toy-intro" file="total.txt (toy assembly)" lang="text" code={TOY} />
+      <Deep title="The real instructions clang made for total = price + tax (ARM64)">
+        <p>
+          <code>clang -O0 -S total.c</code> prints the real assembly. Below are the four lines for our C line, from an Apple M4
+          (ARM64). <code>ldr</code> is load, <code>str</code> is store, and <code>w8</code>, <code>w9</code> are registers. The
+          lines that set up <code>x8</code> and <code>x9</code> with the variables' addresses are left out.
+        </p>
+        <Code id="total-asm" file="total.txt (clang -O0 -S, ARM64, excerpt)" lang="text" code={TOTAL_ASM} />
+      </Deep>
+      <Deep title="CISC vs RISC, in one line">
+        <p>
+          ARM64 is <strong>RISC</strong> (few, simple, fixed-size instructions, like our toy); x86-64 is <strong>CISC</strong>
+          (many, variable-length instructions, some doing a load and an add at once), but modern x86 chips decode each one into
+          RISC-like <strong>micro-ops</strong> inside, so both end up running simple steps.
+        </p>
+      </Deep>
+
+      <h2>Fetch, decode, execute, write back</h2>
+      <p>
+        The CPU runs every instruction with the same four steps, called the <strong>instruction cycle</strong>.{" "}
+        <strong>Fetch:</strong> read the instruction at the address in the PC into the IR, and move the PC on to the next one.{" "}
+        <strong>Decode:</strong> the control unit works out what the instruction means. <strong>Execute:</strong> do it (the ALU
+        adds, or memory is read). <strong>Write back:</strong> put the result where it belongs.
+      </p>
+      <Callout kind="analogy" title="A cook with a recipe">
+        <p>
+          The PC is the cook's finger on the recipe line. Fetch: read the line. Decode: understand "add the tax to the price".
+          Execute: do it. Write back: put the result in the bowl. Then the finger moves to the next line. A CPU does this billions
+          of times a second.
+        </p>
+      </Callout>
+      <Stepper code="toy" after={<Code id="toy" file="total.txt (toy assembly)" lang="text" code={TOY} />}>
+        <Step caption={<>Before we start. The program and data are in RAM, the PC is 0, and the registers are empty.</>}>
+          <Rows title="CPU and memory" head={CPU_HEAD} rows={cpuRows(S0)} />
+        </Step>
+        <Step line={1} caption={<><b>Fetch.</b> The CPU sends the PC's address (0) on the bus, and the instruction comes back into the IR. The PC moves on by 4, to 4, so it already points at the next instruction.</>}>
+          <Rows title="CPU and memory" head={CPU_HEAD} rows={cpuRows(S1)} hl={[1, 2, 4]} />
+        </Step>
+        <Step line={1} caption={<><b>Decode.</b> The control unit splits the instruction into its parts: the operation (load), the destination (R1) and the memory address (100).</>}>
+          <Rows title="CPU and memory" head={CPU_HEAD} rows={cpuRows(S2)} hl={[3]} />
+        </Step>
+        <Step line={1} caption={<><b>Execute.</b> For a load, "doing it" means reading memory: the CPU sends address 100 on the bus and the value 80 comes back.</>}>
+          <Rows title="CPU and memory" head={CPU_HEAD} rows={cpuRows(S3)} hl={[4, 8]} />
+        </Step>
+        <Step line={1} caption={<><b>Write back.</b> 80 goes into R1. Instruction 1 is done. Now the cycle starts again at the PC, which is 4.</>}>
+          <Rows title="CPU and memory" head={CPU_HEAD} rows={cpuRows(S4)} hl={[5]} />
+        </Step>
+        <Step line={2} caption={<>Instruction 2, all four steps: fetch from address 4 (PC becomes 8), decode, read address 104, write 20 into R2.</>}>
+          <Rows title="CPU and memory" head={CPU_HEAD} rows={cpuRows(S5)} hl={[1, 2, 3, 6]} />
+        </Step>
+        <Step line={3} caption={<>Instruction 3: fetch from address 8 (PC becomes 12). Execute is the ALU's job this time: 80 + 20 = 100, no memory needed. Write back puts 100 in R3.</>}>
+          <Rows title="CPU and memory" head={CPU_HEAD} rows={cpuRows(S6)} hl={[1, 2, 3, 7]} />
+        </Step>
+        <Step line={4} caption={<>Instruction 4: fetch from address 12 (PC becomes 16). Execute sends 100 on the bus to address 108. <code>total</code> is now 100 in memory: our C line is finished.</>}>
+          <Rows title="CPU and memory" head={CPU_HEAD} rows={cpuRows(S7)} hl={[1, 2, 3, 4, 10]} />
+        </Step>
+      </Stepper>
+
+      <h3>A jump changes the PC</h3>
+      <p>
+        Normally fetch just adds 4 to the PC. A <strong>jump</strong> (or branch) instruction writes a new address into the PC
+        instead. That one trick gives you <code>if</code>, loops and function calls. Suppose the next C line were{" "}
+        <code>if (total &gt; 99) discount();</code> and <code>discount</code> starts at address 40:
+      </p>
+      <Rows
+        head={["instruction at 16", "R3", "PC after it"]}
+        rows={[
+          ["BGT R3, 99, 40   (if R3 > 99, jump to 40)", "100", "40: the jump is taken, discount() runs next"],
+          ["the same, if R3 were 50", "50", "20: not taken, the PC just moved on by 4"],
+        ]}
+        note="BGT = branch if greater than. A loop is a jump backwards to an earlier address."
+      />
+
+      <h2>The clock: what 3 GHz means</h2>
+      <p>
+        How does the CPU know when to do the next step? A <strong>clock</strong>: a crystal-driven signal that ticks at a fixed
+        rate. Each tick is one <strong>clock cycle</strong>, and on each tick every part of the CPU moves one step forward. The{" "}
+        <strong>clock rate</strong> is how many ticks happen per second, measured in hertz (Hz).
+      </p>
+      <Table
+        head={["Step", "Working"]}
+        rows={[
+          ["3 GHz", "3 giga-hertz = 3 × 10⁹ = 3,000,000,000 cycles every second"],
+          ["one cycle", "1 ÷ 3,000,000,000 s = 0.000 000 000 333 s ≈ 0.33 ns (a nanosecond, ns, is a billionth of a second)"],
+          ["our 4 instructions", "if each takes 4 cycles (one per step): 4 × 4 = 16 cycles × 0.33 ns ≈ 5.3 ns"],
+          ["a feel for it", "light travels only about 10 cm in 0.33 ns (3 × 10⁸ m/s × 0.33 × 10⁻⁹ s ≈ 0.1 m)"],
+        ]}
+      />
+      <Rows
+        title="our 4 instructions on the clock, 4 ticks each (F = fetch, D = decode, E = execute, W = write back)"
+        head={["instruction", ...Array.from({ length: 16 }, (_, i) => `c${i + 1}`)]}
+        rows={[
+          ["LOAD R1, [100]", "F", "D", "E", "W", ...Array(12).fill("")],
+          ["LOAD R2, [104]", ...Array(4).fill(""), "F", "D", "E", "W", ...Array(8).fill("")],
+          ["ADD R3, R1, R2", ...Array(8).fill(""), "F", "D", "E", "W", ...Array(4).fill("")],
+          ["STORE R3, [108]", ...Array(12).fill(""), "F", "D", "E", "W"],
+          ["time at end of tick (ns)", ...Array.from({ length: 16 }, (_, i) => ((i + 1) / 3).toFixed(2))],
+        ]}
+        note="Each column is one tick of a 3 GHz clock = 0.33 ns. 16 ticks × 0.33 ns ≈ 5.3 ns for total = price + tax, if memory answered instantly. In reality the first LOAD misses the cache and waits about 300 cycles (≈ 100 ns); see the memory section below. The pipeline section overlaps these rows."
+      />
+      <Callout kind="rule" title="Cycle time = 1 ÷ clock rate">
+        <p>
+          1 GHz → 1 ns. 2 GHz → 0.5 ns. 3 GHz → 0.33 ns. 4 GHz → 0.25 ns. A faster clock means a shorter cycle.
+        </p>
+      </Callout>
+
+      <h3>Why GHz alone doesn't tell you speed</h3>
+      <p>
+        GHz says how often the CPU takes a step. It does not say how much work each step does, or how often the CPU sits waiting.
+        Three things matter as much as the clock:
+      </p>
+      <Points>
+        <li><strong>Work per cycle.</strong> <strong>IPC</strong> (instructions per cycle) is how many instructions finish per tick on average. Its flip side is <strong>CPI</strong> (cycles per instruction) = 1 ÷ IPC. A clever design at 3 GHz can finish more per second than a simple one at 4 GHz.</li>
+        <li><strong>Cores.</strong> A <strong>core</strong> is one complete CPU (its own PC, registers, ALU). A chip with 8 cores can run 8 programs at the same moment. The GHz number is per core. Many chips also run 2 <strong>hardware threads</strong> per core (SMT, which Intel calls Hyper-Threading): two PCs and two register sets share one core's ALUs, so one fills the gaps while the other waits for memory. That gains tens of percent, not 2×, which is why "8 cores / 16 threads" is not the same as 16 cores.</li>
+        <li><strong>Memory waits.</strong> Fetching from RAM takes around 100 ns, which is about 300 cycles at 3 GHz. While the CPU waits for data, its fast clock does nothing useful.</li>
+      </Points>
+      <p>
+        These combine into one formula. It is the standard way to compare CPUs on the same program:
+      </p>
+      <Callout kind="rule" title="CPU time = instructions × CPI ÷ clock rate">
+        <p>
+          Instructions: how many the program runs. CPI: average cycles per instruction. Clock rate: cycles per second. The first two
+          multiply to "total cycles"; dividing by cycles per second gives seconds.
+        </p>
+      </Callout>
+      <Table
+        head={["", "CPU A", "CPU B"]}
+        rows={[
+          ["clock rate", "4 GHz", "3 GHz"],
+          ["CPI (cycles per instruction)", "2 (IPC 0.5)", "1 (IPC 1)"],
+          ["program", "6 billion instructions", "the same 6 billion"],
+          ["total cycles", "6 × 10⁹ × 2 = 12 × 10⁹", "6 × 10⁹ × 1 = 6 × 10⁹"],
+          ["CPU time", "12 × 10⁹ ÷ 4 × 10⁹ = 3 s", "6 × 10⁹ ÷ 3 × 10⁹ = 2 s"],
+        ]}
+      />
+      <p>
+        CPU B has the slower clock but finishes in 2 s instead of 3 s: it is 1.5× faster, because it does twice the work per
+        cycle. That is why a 3.5 GHz laptop chip from this year can beat a 4.5 GHz chip from ten years ago.
+      </p>
+      <Deep title="Why clocks stopped getting faster around 2005">
+        <p>
+          A chip's power use grows roughly with clock rate × voltage², and higher clocks need higher voltage. Past about 4 GHz the
+          heat becomes hard to remove from a small chip (the "power wall"). So makers spent their extra transistors on more cores,
+          bigger caches and higher IPC instead. Modern CPUs also change their clock all the time: a laptop may idle around 1 GHz to
+          save battery and boost above 4 GHz for a short burst ("turbo"), until it gets too hot.
+        </p>
+      </Deep>
+      <OSTabs
+        title="See your own CPU"
+        mac={
+          <>
+            <Code id="cpu-mac" file="Terminal" code={`sysctl -n machdep.cpu.brand_string hw.ncpu hw.cachelinesize`} output={`Apple M4
+10
+128`} note="Real output on an Apple M4: 10 cores, 128-byte cache lines. Apple Silicon doesn't report its clock rate through sysctl." />
+          </>
+        }
+        windows={
+          <p>
+            Open Task Manager (Ctrl+Shift+Esc) → <em>Performance</em> → <em>CPU</em>. It shows the model, the base speed in GHz, the
+            current speed, the number of cores, and the L1, L2 and L3 cache sizes. Inside WSL, <code>lscpu</code> works too.
+          </p>
+        }
+        linux={
+          <Code id="cpu-linux" file="Terminal" code={`lscpu | grep -E "Model name|^CPU\\(s\\)|MHz|cache"`} note="Shows the model, number of CPUs, clock rates in MHz and cache sizes. Output depends on your machine." />
+        }
+      />
+
+      <h2>Pipelining: an assembly line for instructions</h2>
+      <p>
+        In our walk-through, the fetch part of the CPU sat idle while the ALU was adding. That is wasteful. A{" "}
+        <strong>pipeline</strong> fixes it like a factory assembly line: while one instruction is being executed, the next one is
+        being decoded, and the one after that is being fetched. Each instruction still needs every step, but several are in flight
+        at once.
+      </p>
+      <p>
+        The classic textbook pipeline has 5 stages, one cycle each. It splits our "execute" into two parts:{" "}
+        <strong>IF</strong> (instruction fetch), <strong>ID</strong> (instruction decode and read registers),{" "}
+        <strong>EX</strong> (execute in the ALU), <strong>MEM</strong> (read or write memory, for loads and stores) and{" "}
+        <strong>WB</strong> (write back to a register).
+      </p>
+      <Rows
+        title="our 4 instructions in a 5-stage pipeline (c1 = cycle 1)"
+        head={["instruction", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"]}
+        rows={[
+          ["LOAD R1, [100]", "IF", "ID", "EX", "MEM", "WB", "", "", ""],
+          ["LOAD R2, [104]", "", "IF", "ID", "EX", "MEM", "WB", "", ""],
+          ["ADD R3, R1, R2", "", "", "IF", "ID", "EX", "MEM", "WB", ""],
+          ["STORE R3, [108]", "", "", "", "IF", "ID", "EX", "MEM", "WB"],
+        ]}
+        note="Without a pipeline: 4 instructions × 5 cycles = 20 cycles. With it: 5 cycles for the first, then one more per instruction = 5 + 3 = 8 cycles."
+      />
+      <p>
+        Each single instruction still takes 5 cycles from start to end. What improves is how many finish per second: once the
+        pipeline is full, one instruction finishes every cycle. For n instructions on a k-stage pipeline the time is k + (n − 1)
+        cycles instead of k × n. For 1,000 instructions that is 1,004 cycles instead of 5,000: almost 5× faster.
+      </p>
+      <h3>Stalls: when the line has to wait</h3>
+      <p>
+        Look at ADD in the table. It wants to use R2 in cycle 5, but the LOAD before it only gets 20 from memory in cycle 5 itself.
+        ADD cannot add a number that isn't there yet. This clash is a <strong>hazard</strong>, and the CPU handles it by making ADD
+        wait one cycle: a <strong>stall</strong> (also called a bubble).
+      </p>
+      <Rows
+        title="the same program with one stall"
+        head={["instruction", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"]}
+        rows={[
+          ["LOAD R1, [100]", "IF", "ID", "EX", "MEM", "WB", "", "", "", ""],
+          ["LOAD R2, [104]", "", "IF", "ID", "EX", "MEM", "WB", "", "", ""],
+          ["ADD R3, R1, R2", "", "", "IF", "ID", "wait", "EX", "MEM", "WB", ""],
+          ["STORE R3, [108]", "", "", "", "IF", "wait", "ID", "EX", "MEM", "WB"],
+        ]}
+        hl={[3]}
+        note="The CPU passes the 20 straight from the end of LOAD's MEM stage into ADD's EX stage (called forwarding), so only one cycle is lost: 9 cycles instead of 8."
+      />
+      <Deep title="The three kinds of hazard">
+      <Table
+        head={["Hazard", "In plain words", "Fix"]}
+        rows={[
+          ["Data hazard", "an instruction needs a result that isn't ready yet (our ADD)", "forwarding, or a stall"],
+          ["Control hazard", "after a jump, the pipeline already fetched the wrong next instructions", "guess the jump's direction (branch prediction); throw away the wrong work"],
+          ["Structural hazard", "two instructions need the same piece of hardware in the same cycle", "duplicate the hardware (separate instruction and data caches)"],
+        ]}
+      />
+      </Deep>
+      <Deep title="Branch prediction">
+        <p>
+          A real pipeline fetches a new instruction every cycle, but it only learns whether a jump is taken a few stages later. Rather
+          than wait, the CPU <strong>predicts</strong> the outcome from what that same jump did recently, and runs ahead on its guess.
+        </p>
+        <p>
+          A correct guess costs nothing. A wrong guess means the instructions fetched after the jump are thrown away (the pipeline is{" "}
+          <strong>flushed</strong>), which costs roughly 10–20 cycles on a modern deep pipeline. Loops are easy to predict ("taken"
+          every time except the last); an <code>if</code> on random data is not. That is why code that branches on random values can
+          run several times faster once the data is sorted: the branch becomes predictable.
+        </p>
+        <p>
+          Modern CPUs go further: they run instructions out of order when the inputs are ready, and start several instructions per
+          cycle. That is how real IPC goes above 1, and how a CPU at the same GHz gets faster from one generation to the next.
+        </p>
+      </Deep>
+
+      <h2>The memory hierarchy: why the CPU keeps copies close</h2>
+      <p>
+        The PC moves fast, but RAM is far away: about 100 ns per trip, which is 300 cycles at 3 GHz. If every LOAD went to RAM,
+        the CPU would spend almost all its time waiting. So CPUs keep small, fast copies of recently used memory close by, in{" "}
+        <strong>caches</strong>. There are usually three levels, L1 (smallest, fastest) to L3 (biggest, slowest).
+      </p>
+      <Table
+        head={["Level", "Typical size", "Typical time to read", "≈ cycles at 3 GHz"]}
+        rows={[
+          ["Registers", "a few hundred bytes", "≈ 0.3 ns", "1"],
+          ["L1 cache (per core)", "32–192 KB", "≈ 1 ns", "≈ 3–4"],
+          ["L2 cache", "256 KB – 16 MB", "≈ 4 ns", "≈ 12"],
+          ["L3 cache (shared by cores)", "8–64 MB", "≈ 15 ns", "≈ 45"],
+          ["RAM", "8–64 GB", "≈ 100 ns", "≈ 300"],
+          ["SSD (NVMe)", "0.5–4 TB", "≈ 100 µs (100,000 ns)", "≈ 300,000"],
+          ["Hard disk", "1–20 TB", "≈ 5 ms (5,000,000 ns)", "≈ 15,000,000"],
+        ]}
+      />
+      <p>
+        These are rough orders of magnitude, not exact figures: real numbers vary by chip and generation. What matters is the
+        pattern: each step down is several times to a thousand times slower, and much bigger. Numbers this small are hard to feel,
+        so stretch time.
+      </p>
+      <Rows
+        title="if one cycle (0.33 ns) took one second"
+        head={["Reading from", "≈ cycles", "would feel like"]}
+        rows={[
+          ["a register", "1", "1 second"],
+          ["L1 cache", "3", "3 seconds"],
+          ["L2 cache", "12", "12 seconds"],
+          ["L3 cache", "45", "45 seconds"],
+          ["RAM", "300", "5 minutes"],
+          ["SSD", "300,000", "about 3.5 days"],
+          ["hard disk", "15,000,000", "about 6 months"],
+        ]}
+        note="Each row = cycles × 1 s. 300 s = 5 min; 300,000 s ÷ 86,400 s per day ≈ 3.5 days; 15,000,000 s ÷ 86,400 ≈ 174 days."
+      />
+      <Flow
+        caption={<>A LOAD checks each level in turn. A <strong>cache hit</strong> stops early; a <strong>cache miss</strong> goes one level further down, and the data is copied into the faster levels on the way back.</>}
+        chart={`flowchart LR
+  C["CPU: LOAD R1, [100]"] --> L1{"in L1?"}
+  L1 -- "hit, about 1 ns" --> D["value in R1"]
+  L1 -- "miss" --> L2{"in L2?"}
+  L2 -- "hit, about 4 ns" --> D
+  L2 -- "miss" --> L3{"in L3?"}
+  L3 -- "hit, about 15 ns" --> D
+  L3 -- "miss" --> R["RAM, about 100 ns"]
+  R --> D`}
+      />
+
+      <h3>Why caches work: locality</h3>
+      <p>
+        A cache is tiny compared with RAM, yet it answers most reads. That works because programs are predictable in two ways,
+        called <strong>locality</strong>. <strong>Temporal locality:</strong> data used now is likely to be used again soon (a
+        loop counter). <strong>Spatial locality:</strong> data next to it is likely to be used soon (the next array element).
+      </p>
+      <p>
+        To use spatial locality, a cache never copies one byte. It copies a whole <strong>cache line</strong>: a block of 64 bytes
+        on most x86 CPUs (128 on Apple Silicon). In our program, the first LOAD of price (address 100) misses and waits for RAM.
+        But the line it brings in covers addresses 64–127, so tax (104) and total (108) come along for free: the second LOAD is an
+        L1 hit.
+      </p>
+      <Rows
+        title="the caches during total = price + tax (64-byte lines)"
+        head={["instruction", "address", "result", "why"]}
+        rows={[
+          ["LOAD R1, [100]", "100", "miss → RAM, ≈ 300 cycles", "first touch; loads the whole line 64–127"],
+          ["LOAD R2, [104]", "104", "L1 hit, ≈ 3 cycles", "same line as price (spatial locality)"],
+          ["STORE R3, [108]", "108", "L1 hit", "same line again"],
+        ]}
+        hl={[1]}
+      />
+      <p>
+        The OS course meets this idea again in memory management. Every address a program uses is first translated to a real RAM
+        address, and the CPU caches those translations in a small table so it doesn't redo the work:{" "}
+        <Later href="#/os/paging" lesson="Paging and the TLB">the TLB (for now: a cache of address translations)</Later>. It works
+        for the same reason as L1: locality.
+      </p>
+      <Deep title="Try it: walk an array the cache-friendly and the cache-hostile way">
+        <p>
+          A 4096 × 4096 grid of ints is stored row after row in memory. Summing it row by row reads neighbouring addresses, so one
+          cache line serves many reads. Column by column jumps 4096 × 4 bytes = 16 KB on every read, so almost every read misses.
+          Same number of additions, same answer.
+        </p>
+        <Code id="rowcol" file="rowcol.c" code={ROWCOL} output={`sum = 33554432
+row by row:         11.0 ms
+column by column:  101.5 ms`} note="Real run on an Apple M4, clang -Wall -O0. Three runs gave 11–15 ms vs 97–102 ms: about 7–9× slower for the same work. Your times will differ; the gap won't go away." />
+        <p>
+          A useful number for this: the <strong>average memory access time</strong> = hit time + miss rate × miss cost. Row by row,
+          with 4-byte ints and 64-byte lines, 1 read in 16 misses: 1 ns + (1/16) × 100 ns ≈ 7.3 ns on average, against 100 ns if
+          every read missed.
+        </p>
+      </Deep>
+
+      <h2>How the CPU meets the OS</h2>
+      <p>
+        Our four instructions run straight on the CPU with no OS involved. So how does the OS, and its core, the <strong>kernel</strong>, ever get control back? Through two
+        features you met in <a href="#/os/what-is-os">What an OS does</a>, now seen from the CPU's side.
+      </p>
+      <Points>
+        <li><strong>Interrupts.</strong> After each instruction, the CPU checks an "interrupt pending" signal. If a device has raised one, the CPU saves the PC, switches to kernel mode and jumps to the kernel's handler instead of fetching the next instruction.</li>
+        <li><strong>The timer interrupt.</strong> A hardware timer raises an interrupt every few milliseconds. Even a program stuck in an endless loop can't keep the CPU: the kernel gets control and may switch to another program (see <a href="#/os/process">The process abstraction</a>).</li>
+        <li><strong>User vs kernel mode.</strong> A bit inside the CPU says which mode it is in. Our program runs in user mode, so it cannot switch off the timer or talk to the disk directly; only kernel code can.</li>
+      </Points>
+      <Flow
+        caption={<>The instruction cycle with the OS's hook added. Between two instructions the CPU may leave our program for the kernel, then come back to the exact PC it saved.</>}
+        chart={`flowchart LR
+  F["fetch at PC"] --> D["decode"]
+  D --> E["execute"]
+  E --> W["write back"]
+  W --> I{"interrupt pending?"}
+  I -- "no" --> F
+  I -- "yes" --> K["save PC, enter kernel mode,<br/>run the kernel's handler"]
+  K -- "return-from-trap: restore PC" --> F`}
+      />
+
+      <h2>What happens when you press the power button</h2>
+      <p>
+        At power-on RAM is empty: it forgets everything when the power goes off. So who loads the OS? A chain of programs, each one
+        small and simple enough to load the next, bigger one. This chain is called <strong>booting</strong> (from "pulling yourself
+        up by your bootstraps"). Step through it on a Linux PC.
+      </p>
+      <Stepper code="boot-none">
+        <Step caption={<><b>Power on.</b> The power supply turns wall power into the steady low voltages the chips need. It takes a fraction of a second to settle, and only then signals "power good". Until that signal, the CPU is held in <strong>reset</strong>: it does nothing.</>}>
+          <Rows title="boot progress" head={BOOT_HEAD} rows={bootRows(0)} hl={[1]} />
+        </Step>
+        <Step caption={<><b>The reset address.</b> When reset is released, the PC is set to a fixed <strong>reset address</strong> built into the CPU design. That address points not at RAM (still empty) but at a small flash chip on the motherboard holding the <strong>firmware</strong>. On x86 PCs it is <code>0xFFFFFFF0</code>, just below 4 GB. The very first fetch happens here.</>}>
+          <Rows title="boot progress" head={BOOT_HEAD} rows={bootRows(1)} hl={[2]} />
+        </Step>
+        <Step caption={<><b>POST (power-on self-test).</b> The firmware (UEFI, or BIOS on older PCs) checks and sets up the hardware: the CPU cores, the RAM (it must be configured before it can be used at all), the graphics, the keyboard and the disks. If RAM is missing or broken, it stops here, often with beeps.</>}>
+          <Rows title="boot progress" head={BOOT_HEAD} rows={bootRows(2)} hl={[3]} />
+        </Step>
+        <Step caption={<><b>Find the boot device.</b> The firmware walks its <strong>boot order</strong> (a list you can change in the firmware settings: SSD, then USB stick, …). On a UEFI PC it looks for a small partition in the simple FAT32 file-system format, called the <strong>EFI System Partition</strong>, and a bootloader file on it, such as <code>\EFI\ubuntu\shimx64.efi</code>.</>}>
+          <Rows title="boot progress" head={BOOT_HEAD} rows={bootRows(3)} hl={[4]} />
+        </Step>
+        <Step caption={<><b>The bootloader.</b> The firmware loads and runs the <strong>bootloader</strong>: GRUB on Linux, Windows Boot Manager on Windows. It may show a menu to pick an OS. Then it loads two files into RAM: the kernel (<code>/boot/vmlinuz</code>) and the <strong>initramfs</strong> (a small temporary file system holding the drivers needed to read the real disk). It passes the kernel a command line and jumps to it.</>}>
+          <Rows title="boot progress" head={BOOT_HEAD} rows={bootRows(4)} hl={[5]} />
+        </Step>
+        <Step caption={<><b>The kernel starts.</b> It sets up memory management (its page tables: the map of which memory each program may use), installs the trap table (where each interrupt and system call should jump), turns on interrupts and the timer, starts the scheduler (the part that picks which program runs next), and finds and starts device drivers. From now on the kernel is in charge of the hardware.</>}>
+          <Rows title="boot progress" head={BOOT_HEAD} rows={bootRows(5)} hl={[6]} />
+        </Step>
+        <Step caption={<><b>PID 1.</b> The kernel starts the first user-mode process, which gets process ID 1. On Ubuntu a small program from the initramfs runs first, mounts the real root disk, then hands PID 1 over to <strong>systemd</strong> (the program that starts and looks after all background services). Every other process descends from PID 1.</>}>
+          <Rows title="boot progress" head={BOOT_HEAD} rows={bootRows(6)} hl={[7]} />
+        </Step>
+        <Step caption={<><b>Services.</b> systemd starts the background services in parallel where it can: networking, logging, SSH, the display manager (the program that draws the login screen).</>}>
+          <Rows title="boot progress" head={BOOT_HEAD} rows={bootRows(7)} hl={[8]} />
+        </Step>
+        <Step caption={<><b>Login screen.</b> The display manager (for example GDM) shows the login screen. You log in, your desktop or shell starts, and now you can run <code>./total</code>.</>}>
+          <Rows title="boot progress" head={BOOT_HEAD} rows={bootRows(9)} hl={[9]} />
+        </Step>
+      </Stepper>
+      <Flow
+        caption={<>The whole chain on one line. Each stage is small enough to be loaded by the one before it.</>}
+        chart={`flowchart LR
+  P["power good"] --> R["reset address"]
+  R --> F["firmware: POST"]
+  F --> B["bootloader"]
+  B --> K["kernel + initramfs"]
+  K --> I["PID 1: systemd"]
+  I --> S["services"]
+  S --> L["login"]`}
+      />
+
+      <h3>UEFI vs legacy BIOS</h3>
+      <p>
+        <strong>BIOS</strong> is the original PC firmware from the 1980s; <strong>UEFI</strong> replaced it on PCs from around
+        2012. Both do POST and hand over to a bootloader. They differ in how they find it and what limits they carry.
+      </p>
+      <Points>
+        <li><strong>Sector:</strong> a 512-byte block, the smallest piece a disk reads or writes.</li>
+        <li><strong>Partition:</strong> a named slice of the disk; the <strong>partition table</strong> is the list of slices. <strong>MBR</strong> (master boot record) is the old format, <strong>GPT</strong> (GUID Partition Table; a GUID is a globally unique ID number) the new one.</li>
+        <li><strong>16-bit mode:</strong> the CPU's original 1980s mode, which can only see 1 MB of memory.</li>
+        <li><strong>Signature:</strong> a cryptographic stamp proving who made a file and that nobody changed it.</li>
+      </Points>
+      <Table
+        head={["", "Legacy BIOS", "UEFI"]}
+        rows={[
+          ["How it finds the bootloader", "runs the first 512-byte sector of the disk (the MBR)", "reads a FAT32 partition (EFI System Partition) and runs a named .efi file"],
+          ["Disk layout", "MBR partition table: disks up to 2 TB, 4 main partitions", "GPT: huge disks, 128 partitions by default"],
+          ["CPU mode at hand-over", "16-bit mode, as on a 1980s PC", "32- or 64-bit mode"],
+          ["Security", "none: it runs whatever is in that sector", "Secure Boot: runs only bootloaders with a trusted signature"],
+          ["Boot entries", "only a disk order", "named entries stored in the firmware's memory (efibootmgr on Linux)"],
+        ]}
+      />
+      <Deep title="The same chain on Linux, Windows and a Mac">
+      <Table
+        head={["Stage", "Linux PC", "Windows PC", "Apple Silicon Mac"]}
+        rows={[
+          ["firmware", "UEFI", "UEFI", "Boot ROM inside the chip"],
+          ["bootloader", "shim + GRUB", "Windows Boot Manager, then winload.efi", "LLB, then iBoot"],
+          ["kernel", "vmlinuz + initramfs", "ntoskrnl.exe", "XNU"],
+          ["first process", "systemd (PID 1)", "smss.exe (Session Manager)", "launchd (PID 1)"],
+        ]}
+      />
+      </Deep>
+      <Deep title="Secure Boot, in one paragraph">
+        <p>
+          With Secure Boot on, the firmware checks a cryptographic signature on the bootloader before running it, using keys stored
+          in the firmware. The bootloader then checks the kernel, so a virus can't quietly replace any stage. Linux distributions
+          use a small Microsoft-signed bootloader called <strong>shim</strong>, which in turn checks GRUB with the distribution's own
+          key. That is why Ubuntu boots on PCs that ship with only Microsoft's keys.
+        </p>
+      </Deep>
+
+      <h3>See your own boot</h3>
+      <OSTabs
+        title="Boot logs"
+        mac={
+          <>
+            <p>
+              Type <code>/usr/bin/log</code>, not just <code>log</code>: in zsh, <code>log</code> is a built-in command with the same
+              name. Reading the whole log takes a minute or two.
+            </p>
+            <Code id="boot-mac" file="Terminal" code={`/usr/bin/log show --last boot --predicate 'process == "kernel"' --style compact | head -6`} output={`Timestamp               Ty Process[PID:TID]
+2026-11-28 17:05:40.931 Df kernel[0:0] kprintf initialized
+2026-11-28 17:05:40.931 Df kernel[0:0] initialize_screen: b=103E1BE8000, w=00000A00, h=00000680, r=00002800, d=00000000
+2026-11-28 17:05:40.932 Df kernel[0:0] pe_arm_init_interrupts: args: <private>
+2026-11-28 17:05:40.932 Df kernel[0:0] pe_arm_map_interrupt_controller: soc_phys:  0x200000000
+2026-11-28 17:05:40.932 Df kernel[0:0] pe_arm_map_interrupt_controller: found interrupt-controller`} note="Real output on an Apple M4. The kernel's first messages: within a millisecond it is setting up interrupts, exactly step 6 of the boot." />
+          </>
+        }
+        windows={
+          <>
+            <p>
+              Open <em>Event Viewer</em> → <em>Windows Logs</em> → <em>System</em>, then <em>Filter Current Log</em> for Event ID 12
+              (the OS started) or 6005 (the event log service started). Or in PowerShell:
+            </p>
+            <Code id="boot-win" file="PowerShell" lang="text" code={`Get-WinEvent -FilterHashtable @{LogName='System'; Id=12} -MaxEvents 1`} note="Not run here (no Windows machine): it prints the time of the last boot. Inside WSL, journalctl shows WSL's own Linux boot, not Windows'." />
+          </>
+        }
+        linux={
+          <>
+            <Code id="boot-linux" file="Terminal" code={`systemd-analyze          # time spent in each boot stage
+sudo dmesg | head -3     # the kernel's first messages
+journalctl -b | head     # everything logged since this boot (output not shown below)`} output={`Startup finished in 4.512s (firmware) + 2.103s (loader) + 1.874s (kernel) + 6.320s (userspace) = 14.809s
+graphical.target reached after 6.298s in userspace.
+[    0.000000] Linux version 6.8.0-49-generic (buildd@lcy02-amd64-103) #49-Ubuntu SMP
+[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-6.8.0-49-generic root=UUID=… ro quiet splash
+[    0.000000] KERNEL supported cpus:`} note="Sample output from an Ubuntu 24.04 PC (x86-64), not run here; yours will differ. systemd-analyze's four numbers are this lesson's stages: firmware, bootloader, kernel, then PID 1 and services. Inside WSL or a VM the firmware and loader parts are missing." />
+          </>
+        }
+      />
+
+      <h2>Predict the output</h2>
+      <Trap n={1} title="The higher clock wins?" tag="clock" q={<>CPU X runs at 4 GHz with CPI 3. CPU Y runs at 2.5 GHz with CPI 1.5. Same program. Which is faster?</>}>
+        <p>
+          Y. Time per instruction = CPI ÷ clock rate. X: 3 ÷ 4 GHz = 0.75 ns. Y: 1.5 ÷ 2.5 GHz = 0.6 ns. Y wins by 0.75 ÷ 0.6 =
+          1.25×, despite a clock 1.6× slower.
+        </p>
+      </Trap>
+      <Trap n={2} title="Double the clock, double the speed?" tag="memory" q={<>A program spends most of its time waiting for RAM. You move it to a CPU with twice the clock rate and the same RAM. Does it run twice as fast?</>}>
+        <p>
+          No, far less than twice. A RAM trip still takes about 100 ns; at the higher clock that is just twice as many cycles of
+          waiting. Only the computing part gets faster. This is why caches and memory-friendly code matter more than GHz for many
+          real programs.
+        </p>
+      </Trap>
+      <Trap n={3} title="Does the pipeline make each instruction faster?" tag="pipeline" q={<>With a 5-stage pipeline, how many cycles does one single instruction take from fetch to write back?</>}>
+        <p>
+          Still 5. A pipeline doesn't shorten an instruction (its <em>latency</em>); it overlaps instructions so that one finishes
+          every cycle (its <em>throughput</em>). Like a car factory: building one car still takes hours, but a car leaves the line
+          every minute.
+        </p>
+      </Trap>
+      <Trap n={4} title="The first instruction after power-on" tag="boot" q={<>Where does the CPU fetch its very first instruction from: RAM, the SSD, or somewhere else?</>}>
+        <p>
+          Somewhere else: the firmware's flash chip on the motherboard, at the fixed reset address. RAM is empty at power-on, and the
+          CPU has no idea how to read an SSD; the firmware has to teach it.
+        </p>
+      </Trap>
+
+      <h2>Interview questions</h2>
+      <QA level="basic" q="How does a CPU execute an instruction?">
+        <p>
+          <strong>Definition:</strong> a CPU runs machine instructions, like load, add, store and jump, one after another, using
+          registers, an ALU, a control unit and a program counter that holds the address of the next instruction.
+        </p>
+        <p>
+          <strong>Mechanism:</strong> every instruction goes through fetch, decode, execute and write back. Fetch reads the
+          instruction at the PC from memory into the instruction register and moves the PC on. Decode works out the operation and
+          its operands. Execute does it in the ALU or reads memory. Write back stores the result in a register or memory. A jump
+          simply writes a new address into the PC, which gives us loops and if-statements. After each instruction the CPU checks
+          for interrupts, which is how the OS gets control.
+        </p>
+        <p>
+          <strong>Trade-off:</strong> doing one step at a time leaves most of the chip idle, so real CPUs pipeline: different
+          instructions are in different stages at once. That raises throughput but brings hazards: an instruction may need a
+          result that isn't ready (a stall), or the CPU may guess a branch wrong and throw work away.
+        </p>
+        <p>
+          <strong>Real example:</strong> <code>total = price + tax</code> compiles on ARM64 to two loads, an add and a store. The
+          first load misses the cache and waits about 100 ns for RAM; the second hits L1 because tax sits in the same cache line.
+        </p>
+      </QA>
+      <QA level="basic" q="What does 3 GHz mean?">
+        <p>
+          <strong>Definition:</strong> it is the clock rate: the CPU's clock ticks 3 billion times a second, and each tick is one
+          cycle in which the CPU moves one step forward.
+        </p>
+        <p>
+          <strong>Mechanism:</strong> one cycle lasts 1 ÷ 3 × 10⁹ s, about 0.33 ns. A program's time is instructions × cycles per
+          instruction ÷ clock rate. So 6 billion instructions at 1 cycle each take 2 seconds at 3 GHz.
+        </p>
+        <p>
+          <strong>Trade-off:</strong> GHz alone doesn't decide speed. A CPU at 4 GHz that needs 2 cycles per instruction is slower
+          than one at 3 GHz that needs 1. Cores, IPC and memory waits matter as much, and higher clocks burn much more power, which
+          is why clocks stopped rising around 4–5 GHz and chips got more cores instead.
+        </p>
+        <p>
+          <strong>Real example:</strong> a laptop CPU changes its clock all the time, from about 1 GHz when idle to above 4 GHz in
+          a short turbo burst, and a new 3.5 GHz chip beats a ten-year-old 4.5 GHz one because it does more per cycle.
+        </p>
+      </QA>
+      <QA level="basic" q="What happens when you press the power button?">
+        <p>
+          <strong>Definition:</strong> booting: a chain of programs, each loading the next, takes the machine from empty RAM to a
+          running OS.
+        </p>
+        <p>
+          <strong>Mechanism:</strong> the power supply settles and signals power good, which releases the CPU from reset. The CPU
+          starts fetching at a fixed reset address that points to the firmware chip. The firmware (UEFI or BIOS) runs POST, sets up
+          RAM and devices, and finds the boot device by its boot order. It runs the bootloader, such as GRUB, which loads the kernel
+          and initramfs into RAM and jumps to the kernel. The kernel sets up memory, the trap table, interrupts, the timer and
+          drivers, then starts PID 1, systemd, which starts the services and the login screen.
+        </p>
+        <p>
+          <strong>Trade-off:</strong> legacy BIOS is simple but reads just one 512-byte sector, runs in 16-bit mode and checks
+          nothing. UEFI understands partitions and files, supports huge GPT disks, and Secure Boot refuses unsigned bootloaders,
+          at the cost of much more complex firmware.
+        </p>
+        <p>
+          <strong>Real example:</strong> on Ubuntu, <code>systemd-analyze</code> splits boot time into firmware, loader, kernel and
+          userspace, exactly these stages. On a Mac the same chain is Boot ROM, iBoot, XNU and launchd as PID 1.
+        </p>
+      </QA>
+      <QA level="mid" q="Why is a faster clock not always faster?">
+        <p>
+          <strong>Definition:</strong> CPU time = instructions × CPI ÷ clock rate, so the clock is only one of three factors.{" "}
+          <strong>Mechanism:</strong> a design can raise the clock by doing less per cycle (a higher CPI), and every RAM wait costs a
+          fixed ~100 ns no matter the clock. <strong>Trade-off:</strong> higher clocks need higher voltage and much more power and
+          heat. <strong>Real example:</strong> 4 GHz at CPI 2 takes 3 s for 6 billion instructions; 3 GHz at CPI 1 takes 2 s.
+        </p>
+      </QA>
+      <QA level="mid" q="What is a cache miss?">
+        <p>
+          <strong>Definition:</strong> the data the CPU asked for isn't in that cache level, so it must go to a slower level.{" "}
+          <strong>Mechanism:</strong> on a miss, the whole cache line (64 bytes on most x86 CPUs) is fetched from below and kept, so
+          nearby data hits next time. <strong>Trade-off:</strong> bigger caches miss less but are slower and take chip space; that
+          is why there are three levels. <strong>Real example:</strong> summing a big grid column by column instead of row by row
+          was about 7–9× slower on an M4, purely from misses.
+        </p>
+      </QA>
+      <QA level="mid" q="What does the bootloader do?">
+        <p>
+          <strong>Definition:</strong> a small program the firmware runs to load the operating system. <strong>Mechanism:</strong>{" "}
+          it can show a menu, loads the kernel and the initramfs into RAM, passes the kernel its command line (such as which disk
+          holds the root file system), and jumps to the kernel's entry point. <strong>Trade-off:</strong> firmware stays small and
+          OS-neutral, and one machine can boot several OSes, at the cost of one more stage that can break or be attacked (hence
+          Secure Boot). <strong>Real example:</strong> GRUB on Linux, Windows Boot Manager on Windows, iBoot on a Mac.
+        </p>
+      </QA>
+
+      <h2>Exercises</h2>
+      <Exercise
+        title="Cycle times"
+        hint={<>Cycle time = 1 ÷ clock rate. 1 GHz = 10⁹ cycles per second, and 1 MHz = 10⁶.</>}
+        solution={
+          <Table
+            head={["Question", "Working", "Answer"]}
+            rows={[
+              ["2.5 GHz", "1 ÷ (2.5 × 10⁹) s", "0.4 ns"],
+              ["4 GHz", "1 ÷ (4 × 10⁹) s", "0.25 ns"],
+              ["500 MHz", "1 ÷ (5 × 10⁸) s", "2 ns"],
+              ["cycles in 1 ms at 2.5 GHz", "2.5 × 10⁹ × 10⁻³", "2.5 million cycles"],
+            ]}
+          />
+        }
+      >
+        <p>Work out on paper: the cycle time of a 2.5 GHz, a 4 GHz and a 500 MHz CPU, and how many cycles a 2.5 GHz CPU runs in one millisecond.</p>
+      </Exercise>
+      <Exercise
+        title="Which laptop is faster?"
+        hint={<>CPU time = instructions × CPI ÷ clock rate. Do each laptop separately, then divide the two times.</>}
+        solution={
+          <Table
+            head={["", "Laptop X", "Laptop Y"]}
+            rows={[
+              ["total cycles", "10 × 10⁹ × 1.25 = 12.5 × 10⁹", "10 × 10⁹ × 2.4 = 24 × 10⁹"],
+              ["CPU time", "12.5 × 10⁹ ÷ 2 × 10⁹ = 6.25 s", "24 × 10⁹ ÷ 3.2 × 10⁹ = 7.5 s"],
+              ["verdict", "faster: 7.5 ÷ 6.25 = 1.2×", "slower, despite the higher clock"],
+            ]}
+          />
+        }
+      >
+        <p>
+          A program runs 10 billion instructions. Laptop X runs at 2 GHz with CPI 1.25; laptop Y at 3.2 GHz with CPI 2.4. How long
+          does each take, and which is faster by how much?
+        </p>
+      </Exercise>
+      <Exercise
+        title="Pipeline cycles"
+        hint={<>Without a pipeline: k × n cycles. With one (and no stalls): k + (n − 1).</>}
+        solution={
+          <p>
+            Without a pipeline: 5 × 100 = 500 cycles. With it: 5 + 99 = 104 cycles. Speed-up = 500 ÷ 104 ≈ 4.8×, close to the 5×
+            limit (the number of stages). With 3 one-cycle stalls it would be 107 cycles, about 4.7×.
+          </p>
+        }
+      >
+        <p>
+          100 instructions run on a 5-stage pipeline, one cycle per stage. How many cycles without a pipeline, how many with it
+          (no stalls), and what is the speed-up? What if 3 stalls happen?
+        </p>
+      </Exercise>
+      <Exercise
+        title="Trace the PC and R1"
+        hint={<>BLT = branch if less than: if R1 &lt; 15, the PC becomes 4; otherwise it just moves on by 4. Write one row per instruction executed.</>}
+        solution={
+          <Rows
+            head={["#", "PC (running)", "instruction", "R1 after", "PC after"]}
+            rows={[
+              ["1", "0", "MOV R1, 0", "0", "4"],
+              ["2", "4", "ADD R1, R1, 5", "5", "8"],
+              ["3", "8", "BLT R1, 15, 4", "5", "4 (5 < 15: jump)"],
+              ["4", "4", "ADD R1, R1, 5", "10", "8"],
+              ["5", "8", "BLT R1, 15, 4", "10", "4 (10 < 15: jump)"],
+              ["6", "4", "ADD R1, R1, 5", "15", "8"],
+              ["7", "8", "BLT R1, 15, 4", "15", "12 (15 < 15 is false)"],
+              ["8", "12", "STORE R1, [108]", "15", "16; memory[108] = 15"],
+            ]}
+            note="8 instructions executed, though the program has only 4: the loop ran the ADD three times. That is what a backwards jump does."
+          />
+        }
+      >
+        <p>Each instruction is 4 bytes and the PC starts at 0. Trace the PC and R1 after every instruction until the program ends at address 16.</p>
+        <Code id="ex-trace" file="loop.txt (toy assembly)" lang="text" code={`MOV   R1, 0         ; address 0:  R1 = 0
+ADD   R1, R1, 5     ; address 4:  R1 = R1 + 5
+BLT   R1, 15, 4     ; address 8:  if R1 < 15, jump to address 4
+STORE R1, [108]     ; address 12: memory[108] = R1`} />
+      </Exercise>
+      <Exercise
+        title="Put the boot in order"
+        solution={
+          <p>
+            F (power good) → C (reset address) → A (POST) → G (find the boot device) → D (bootloader loads kernel + initramfs) → B
+            (kernel sets up memory, traps, timer, drivers) → E (PID 1) → H (services and login screen).
+          </p>
+        }
+      >
+        <p>Put these in the order they happen, without scrolling up:</p>
+        <Points>
+          <li>A. The firmware tests RAM and devices (POST).</li>
+          <li>B. The kernel sets up page tables, the trap table, the timer and drivers.</li>
+          <li>C. The CPU fetches its first instruction from the reset address.</li>
+          <li>D. GRUB loads vmlinuz and the initramfs into RAM.</li>
+          <li>E. systemd starts as PID 1.</li>
+          <li>F. The power supply settles and signals power good.</li>
+          <li>G. The firmware finds the EFI System Partition on the SSD.</li>
+          <li>H. Services start, and the login screen appears.</li>
+        </Points>
+      </Exercise>
+
+      <Recap
+        items={[
+          <>A CPU = registers + ALU + control unit + PC + IR, joined to RAM by a bus. Every instruction is fetch → decode → execute → write back; the PC moves on by one instruction, and a jump overwrites it.</>,
+          <>3 GHz = 3 × 10⁹ cycles per second, so one cycle ≈ 0.33 ns. CPU time = instructions × CPI ÷ clock rate: the clock is only one of three factors, plus cores and memory waits.</>,
+          <>A pipeline overlaps instructions (5 stages: IF, ID, EX, MEM, WB): each still takes 5 cycles, but one finishes per cycle. Hazards cause stalls; branch prediction guesses jumps.</>,
+          <>Registers ≈ 1 cycle, L1 ≈ 1 ns, L2 ≈ 4 ns, L3 ≈ 15 ns, RAM ≈ 100 ns, SSD ≈ 100 µs (rough). Caches work because of temporal and spatial locality, a 64-byte line at a time.</>,
+          <>After each instruction the CPU checks for interrupts; the timer interrupt and user/kernel mode let the OS stay in charge.</>,
+          <>Boot: power good → reset address → firmware POST → boot device → bootloader → kernel + initramfs → PID 1 (systemd) → services → login. UEFI reads a FAT32 partition and supports Secure Boot; BIOS runs one 512-byte sector.</>,
+        ]}
+      />
+      <DoneWhen
+        items={[
+          <>You can step <code>total = price + tax</code> through fetch, decode, execute and write back, saying what the PC, IR and registers hold after each instruction.</>,
+          <>You can explain what 3 GHz means, work out that one cycle is about 0.33 ns, and use CPU time = instructions × CPI ÷ clock rate to show a slower clock winning.</>,
+          <>You can draw a 5-stage pipeline for four instructions, count its cycles, and say what a stall is.</>,
+          <>You can list the memory hierarchy with rough latencies and explain why the second LOAD in our program hits the cache.</>,
+          <>You can describe the boot from the power button to the login screen in order, and say what UEFI changes over legacy BIOS.</>,
+        ]}
+      />
+    </>
+  );
+}
+
 export const OS_START: CoreLesson[] = [
   {
     id: "setup",
@@ -1036,5 +1918,14 @@ export const OS_START: CoreLesson[] = [
     tier: 1,
     lede: "Follow one Files.readString call from Java down to the SSD and back: user and kernel mode, system calls, traps, interrupts and signals.",
     Body: WhatIsOsBody,
+  },
+  {
+    id: "how-cpu-works",
+    title: "How a CPU runs your program, and how a computer boots",
+    module: "OS-0/1 · Setup & the big picture",
+    step: "OS-1",
+    tier: 1,
+    lede: "Follow total = price + tax through fetch, decode, execute and write back; learn what 3 GHz means, why pipelines and caches make it fast, and every step from the power button to the login screen.",
+    Body: HowCpuWorksBody,
   },
 ];

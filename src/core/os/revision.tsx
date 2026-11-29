@@ -368,6 +368,38 @@ function RevisionBody() {
       </Exercise>
 
       {/* ------------------------------------------------------------ */}
+      <h2>The CPU and booting</h2>
+
+      <QA level="basic" q="How does a CPU execute an instruction?">
+        <Four
+          d={<>The CPU runs a loop: fetch the instruction the program counter (PC) points to, decode it, execute it, and write the result back.</>}
+          m={<>Fetch copies the instruction from memory into the instruction register and moves the PC to the next one. Decode works out the operation and the registers involved. Execute does the work in the ALU (or a memory load/store). Write back puts the result in a register or memory. A jump simply loads a new address into the PC.</>}
+          t={<>Doing one instruction start to finish wastes most of the chip, so real CPUs pipeline: different instructions sit in different stages at once. That multiplies throughput but brings stalls when an instruction needs a result that isn't ready, or when a branch goes the unexpected way.</>}
+          r={<><code>total = price + tax</code> compiles to load, load, add, store: four trips round the loop. A modern core keeps many such instructions in flight at once.</>}
+        />
+        <See><Go to="how-cpu-works">How a CPU runs your program</Go></See>
+      </QA>
+
+      <QA level="basic" q="What does 3 GHz mean? Is a 4 GHz CPU always faster?">
+        <Four
+          d={<>The clock ticks 3 billion times a second, so one cycle lasts about 0.33 ns. The clock sets the pace of every step inside the CPU.</>}
+          m={<>Time = instructions × cycles per instruction (CPI) ÷ clock rate. The clock is one of the formula's three factors; beyond it, IPC (= 1/CPI), the number of cores and memory waits matter just as much. Many chips also run 2 hardware threads per core (SMT, or Hyper-Threading): two PCs and register sets share one core's ALUs, filling gaps while one thread waits on memory. That gives tens of percent, not 2×.</>}
+          t={<>Higher clocks burn much more power and heat, which is why clocks stopped climbing around 4–5 GHz and chips added cores and smarter pipelines instead.</>}
+          r={<>A 4 GHz CPU at CPI 2 runs a 6-billion-instruction job in 3 s; a 3 GHz CPU at CPI 1 does it in 2 s. The slower clock wins.</>}
+        />
+        <See><Go to="how-cpu-works">How a CPU runs your program</Go></See>
+      </QA>
+
+      <QA level="basic" q="What happens when you press the power button?">
+        <Four
+          d={<>The hardware wakes up, firmware checks it and finds a bootloader, the bootloader loads the kernel, and the kernel starts the first process, which starts everything else.</>}
+          m={<>The power supply settles and signals "power good"; the CPU starts at a fixed reset address in the firmware (UEFI or legacy BIOS); the firmware runs its self-test (POST) and picks a boot device; the bootloader (GRUB, Windows Boot Manager) loads the kernel and initramfs (a small temporary file system with the disk drivers); the kernel sets up memory, the timer and drivers, then starts PID 1 (systemd on Linux), which starts services and the login screen.</>}
+          t={<>UEFI reads a named .efi file from a FAT32 partition instead of one 512-byte sector, supports GPT disks over 2 TB, and adds Secure Boot (only signed bootloaders run), at the cost of more firmware complexity than legacy BIOS.</>}
+          r={<>On Linux, <code>systemd-analyze</code> shows how long firmware, the bootloader, the kernel and user space each took.</>}
+        />
+        <See><Go to="how-cpu-works">How a CPU runs your program</Go></See>
+      </QA>
+
       <h2>Processes</h2>
 
       <QA level="basic" q="Process vs thread: what is shared and what isn't?">

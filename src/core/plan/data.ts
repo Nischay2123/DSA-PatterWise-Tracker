@@ -195,6 +195,7 @@ export const ROWS: Record<CourseSkill, Row[]> = {
   os: [
     r("setup", "Set up your Linux lab", 1, "SDDD", undefined, "Only needed for the labs. Read the commands and set it up later."),
     r("what-is-os", "What an OS does", 2.5, "EDDD", "Read every section; skip running the C examples."),
+    r("how-cpu-works", "How a CPU runs your program, and how a computer boots", 2.5, "EDDD", "Read the fetch-decode-execute Stepper, 'The clock: what 3 GHz means', the memory-hierarchy table, the power-button Stepper and the three model answers; skip the Deep boxes and the pipeline stall table."),
     r("c-basics", "C for Java developers", 5, "SEDD", "Read Java and C side by side, pointers, arrays and strings, so you can follow the C in later lessons; skip the exercises."),
     r("c-memory", "Memory in C: stack, heap, malloc, valgrind", 5, "SEDD", "Read only 'The memory layout of a process' and the stack vs heap comparison in 'The stack: one frame per call'."),
     r("process", "The process abstraction", 4, "EDDD", "Learn process states, the context switch and process vs thread; skip the labs."),
@@ -318,7 +319,7 @@ const UPKEEP = "Upkeep: 5 redos and 1 timed mock a week.";
 // checks every kept lesson is scheduled once, in course order.
 export const PHASES: Record<PlanId, Phase[]> = {
   "1m": [
-    ph(1, 1, "recursion arrays binary-search strings", "why-classes objects-memory constructors wrappers-final strings static singleton inheritance parent-ref super-order polymorphism encap-abs access object-class", "select joins group-by nulls-subqueries modify", "er-model fds-keys normal-forms", "what-is-os process scheduling", {
+    ph(1, 1, "recursion arrays binary-search strings", "why-classes objects-memory constructors wrappers-final strings static singleton inheritance parent-ref super-order polymorphism encap-abs access object-class", "select joins group-by nulls-subqueries modify", "er-model fds-keys normal-forms", "what-is-os how-cpu-works process scheduling", {
       dsa: [fresh("2 array or string mediums")],
       oop: ["Explain the four pillars aloud with one code example each, in 4 minutes."],
       sql: ["Solve 5 JOIN and GROUP BY problems on paper in 30 minutes."],
@@ -341,11 +342,11 @@ export const PHASES: Record<PlanId, Phase[]> = {
     }),
     ph(4, 4, "", "", "sql-revision", "dbms-revision", "os-revision", { dsa: [MOCKS], oop: [MASTERY], sql: [KIT], dbms: [KIT], os: [KIT] }, {
       label: "Revision week",
-      extra: { hours: 9, text: "Redo the problems you got wrong, plus a timed 45-minute mock a day." },
+      extra: { hours: 8, text: "Redo the problems you got wrong, plus a timed 45-minute mock a day." },
     }),
   ],
   "3m": [
-    ph(1, 2, "fundamentals recursion arrays", "why-classes objects-memory constructors wrappers-final strings packages static inner-classes singleton", "select joins group-by nulls-subqueries", "er-model er-to-tables fds-keys normal-forms decomposition relational-algebra", "setup what-is-os", {
+    ph(1, 2, "fundamentals recursion arrays", "why-classes objects-memory constructors wrappers-final strings packages static inner-classes singleton", "select joins group-by nulls-subqueries", "er-model er-to-tables fds-keys normal-forms decomposition relational-algebra", "setup what-is-os how-cpu-works", {
       dsa: [fresh("2 array mediums")],
       oop: ["Draw stack and heap for Student b = a; and write a thread-safe singleton."],
       sql: ["Solve 5 JOIN and GROUP BY problems on paper in 30 minutes."],
@@ -385,7 +386,7 @@ export const PHASES: Record<PlanId, Phase[]> = {
       sql: ["Solve 5 problems mixing JOIN, GROUP BY and RANK on paper in 30 minutes."],
       dbms: ["Find the candidate keys of a relation and decompose it to BCNF in 10 minutes."],
     }),
-    ph(5, 8, "binary-search strings linked-list", "inheritance parent-ref super-order polymorphism encap-abs access object-class", "lag-frames ctes pattern-method patterns-rank", "btree index-numericals", "setup what-is-os c-basics c-memory", {
+    ph(5, 8, "binary-search strings linked-list", "inheritance parent-ref super-order polymorphism encap-abs access object-class", "lag-frames ctes pattern-method patterns-rank", "btree index-numericals", "setup what-is-os how-cpu-works c-basics c-memory", {
       dsa: [fresh("2 binary-search or linked-list mediums")],
       oop: ["List the initialisation order of new Child(), and write equals/hashCode."],
       sql: ["Solve one problem per ranking pattern, 15 minutes each."],
@@ -432,7 +433,7 @@ export const PHASES: Record<PlanId, Phase[]> = {
         dbms: ["Draw an ER diagram for a small library and mark its keys."],
       },
     }),
-    ph(9, 18, "binary-search strings linked-list stack-queue heaps trees", "inheritance parent-ref super-order polymorphism encap-abs access object-class abstract interfaces composition", "pattern-method patterns-rank patterns-time patterns-time-2 patterns-shape patterns-shape-2", "btree index-numericals explain index-design", "setup what-is-os c-basics c-memory process fork-exec scheduling", {
+    ph(9, 18, "binary-search strings linked-list stack-queue heaps trees", "inheritance parent-ref super-order polymorphism encap-abs access object-class abstract interfaces composition", "pattern-method patterns-rank patterns-time patterns-time-2 patterns-shape patterns-shape-2", "btree index-numericals explain index-design", "setup what-is-os how-cpu-works c-basics c-memory process fork-exec scheduling", {
       dsa: [fresh("1 stack medium and 1 tree medium")],
       oop: ["Resolve a default-method diamond, and refactor an inheritance design into composition."],
       sql: ["Solve one problem per pattern card, 15 minutes each."],
