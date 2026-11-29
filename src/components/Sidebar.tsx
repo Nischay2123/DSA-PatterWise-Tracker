@@ -109,7 +109,7 @@ export function SidebarContent({
   const goalCaption = isFullGoal(goal) ? "problems solved" : `solved in ${preset?.label ?? "your goal"}`;
 
   return (
-    <div className="flex h-full flex-col gap-5 p-4">
+    <div className="flex min-h-full flex-col gap-5 p-4">
       {showBrand && (
         <div className="flex items-center gap-2.5">
           <BrandMark />

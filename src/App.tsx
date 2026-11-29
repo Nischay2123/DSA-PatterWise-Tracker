@@ -244,7 +244,7 @@ export function App() {
             space back on the smallest screen. */}
         <div className={railOpen ? "lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]" : undefined}>
           {railOpen ? (
-            <aside className="hidden lg:block sticky top-0 h-screen border-r border-border bg-surface/70 backdrop-blur-xl">
+            <aside className="hidden lg:block sticky top-0 h-screen overflow-y-auto border-r border-border bg-surface/70 backdrop-blur-xl">
               {sidebar(true)}
             </aside>
           ) : (
